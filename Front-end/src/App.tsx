@@ -1,12 +1,12 @@
 import React from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Layout from "./layout";
-import Home from "./pages/Home/home"; 
-import Calc from "./pages/Calculadora/calculadora";
-import Sob from "./pages/Sobre/sobre";
-import Empres from "./pages/Empresas/empresas";
-import Cont from "./pages/Contato/contato";
-import CardHome from "./pages/CardHome/cardhome";
+import Home from "./pages/home"; 
+import Calc from "./pages/calculadora";
+import Sob from "./pages/sobre";
+import Empres from "./pages/empresas";
+import Cont from "./pages/contato";
+import CardHome from "./pages/cardhome";
 
 function App() {
   return (
