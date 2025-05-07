@@ -7,6 +7,7 @@ import Sob from "./pages/sobre";
 import Empres from "./pages/empresas";
 import Cont from "./pages/contato";
 import CardHome from "./pages/cardhome";
+import Calculadora from "./pages/calculadora";
 
 function App() {
   return (
@@ -17,6 +18,7 @@ function App() {
           <Route path="calculadora" element={<Calc />} />
           <Route path="sobre" element={<Sob />} />  {/* Corrigido */}
           <Route path="empresas" element={<Empres />} />
+          <Route path="calculadora" element={<Calculadora />} />
           <Route path="contato" element={<Cont />} />  {/* Corrigido */}
         </Route>
       </Routes>
