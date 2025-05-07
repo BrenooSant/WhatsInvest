@@ -3,7 +3,7 @@ import icon from "/Group.svg";
 
 const Sob = () => {
   return (
-    <section className="flex flex-col md:flex-row items-center mr-5 ml-16 justify-between px-12 md:px-24 py-20">
+    <section className="flex flex-col md:flex-row items-center mr-5 ml-16 justify-between px-12 md:px-24 py-20" id="sobre">
       {/* Texto */}
       <div className="md:w-1/2 space-y-4 text-gray-800">
         <h2 className="text-4xl md:text-4xl font-extrabold underline underline-offset-8 decoration-[#5fc453] mb-15">
