@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { HiOutlineSearch } from "react-icons/hi";
 import illustration from "/amico.svg";
 import CardHome from "./cardhome";
+import Sob from "./sobre"
 
 const Home: React.FC = () => {
   const navigate = useNavigate();
@@ -10,7 +11,7 @@ const Home: React.FC = () => {
   return (
     <>
       {/* Hero Section */}
-      <section className="flex flex-col items-center justify-between md:flex-row md:px-24 md:py-16 bg-[#f5f5f5]">
+      <section className="flex flex-col items-center justify-between md:flex-row md:px-24 md:py-16">
         {/* Lado esquerdo */}
         <div className="flex flex-col gap-10 w-[300px] -mt-[100px] flex-1">
           <h1 className="text-[40px] font-semibold text-[#2d2d2d] leading-none">
@@ -59,6 +60,7 @@ const Home: React.FC = () => {
 
       {/* Cards de empresas */}
       <CardHome />
+      <Sob />
     </>
   );
 };
