@@ -4,6 +4,7 @@ import { HiOutlineSearch } from "react-icons/hi";
 import illustration from "/amico.svg";
 import CardHome from "./cardhome";
 import Sob from "./sobre"
+import Contatos from "./contato";
 
 const Home: React.FC = () => {
   const navigate = useNavigate();
@@ -61,6 +62,7 @@ const Home: React.FC = () => {
       {/* Cards de empresas */}
       <CardHome />
       <Sob />
+      <Contatos />
     </>
   );
 };
