@@ -6,7 +6,7 @@ const Header: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-5 md:gap-0 px-10 py-4 bg-[#f5f5f5]">
+    <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-5 md:gap-0 px-10 py-4 ]">
       <img src={logo} alt="Logo" className="w-[245px] h-auto" />
 
       <nav className="flex flex-col md:flex-row gap-12 md:mb-12 md:mr-11 w-full md:w-auto">
