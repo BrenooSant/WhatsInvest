@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { useEffect, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 
 interface EmpresaData {
   nome: string;
@@ -9,55 +10,166 @@ interface EmpresaData {
   roe: number;
   dy: number;
   ps: number;
+  variacao: number;
 }
 
-export default function EmpresaCard() {
-  const [empresa, setEmpresa] = useState<EmpresaData | null>(null);
+export default function EmpresaLista() {
+  const [empresas, setEmpresas] = useState<EmpresaData[]>([]);
+  const [empresasFiltradas, setEmpresasFiltradas] = useState<EmpresaData[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [busca, setBusca] = useState('');
+
+  const token = 'kusK5T3X4wMjG52G3ibyJ1';
 
   useEffect(() => {
-    axios
-    .get('https://brapi.dev/api/quote/PETR4?fundamental=true&token=kusK5T3X4wMjG52G3ibyJ1')
-      .then((response) => {
-        const data = response.data.results[0];
+    const fetchEmpresas = async () => {
+      try {
+        const listaResponse = await axios.get(`https://brapi.dev/api/quote/list?limit=120&token=${token}`);
+        const tickers = listaResponse.data.stocks.map((stock: any) => stock.stock);
 
-        setEmpresa({
-          nome: data.longName,
-          ticker: data.symbol,
-          preco: data.regularMarketPrice,
-          pl: data.priceEarnings || 0,
-          roe: 0, // ROE não disponível na resposta atual
-          dy: 0,  // DY não disponível
-          ps: 0,  // PS não disponível
-        });
-      })
-      .catch((error) => {
-        console.error('Erro ao buscar dados da empresa:', error);
-      });
+        const grupos = [];
+        for (let i = 0; i < tickers.length; i += 10) {
+          grupos.push(tickers.slice(i, i + 10));
+        }
+
+        const todasEmpresas: EmpresaData[] = [];
+
+        for (const grupo of grupos) {
+          const tickersString = grupo.join(',');
+          try {
+            const res = await axios.get(`https://brapi.dev/api/quote/${tickersString}?fundamental=true&token=${token}`);
+            const dados = res.data.results;
+
+            dados.forEach((data: any) => {
+              todasEmpresas.push({
+                nome: data.longName || data.shortName || data.symbol,
+                ticker: data.symbol,
+                preco: data.regularMarketPrice || 0,
+                pl: data.priceEarnings || 0,
+                roe: data.returnOnEquity || 0,
+                dy: data.dividendYield || 0,
+                ps: data.priceToSales || 0,
+                variacao: data.regularMarketChangePercent || 0,
+              });
+            });
+          } catch (err) {
+            for (const ticker of grupo) {
+              try {
+                const res = await axios.get(`https://brapi.dev/api/quote/${ticker}?fundamental=true&token=${token}`);
+                const data = res.data.results[0];
+
+                todasEmpresas.push({
+                  nome: data.longName || data.shortName || data.symbol,
+                  ticker: data.symbol,
+                  preco: data.regularMarketPrice || 0,
+                  pl: data.priceEarnings || 0,
+                  roe: data.returnOnEquity || 0,
+                  dy: data.dividendYield || 0,
+                  ps: data.priceToSales || 0,
+                  variacao: data.regularMarketChangePercent || 0,
+                });
+              } catch (e) {
+                console.warn(`Ticker inválido: ${ticker}`);
+              }
+            }
+          }
+        }
+
+        setEmpresas(todasEmpresas);
+        setEmpresasFiltradas(todasEmpresas);
+      } catch (error) {
+        console.error('Erro ao buscar dados:', error);
+      } finally {
+        setCarregando(false);
+      }
+    };
+
+    fetchEmpresas();
   }, []);
 
-  if (!empresa) return <p>Carregando...</p>;
+  const handleBusca = () => {
+    const termo = busca.toLowerCase();
+    const filtradas = empresas.filter((empresa) =>
+      empresa.nome.toLowerCase().includes(termo) || empresa.ticker.toLowerCase().includes(termo)
+    );
+    setEmpresasFiltradas(filtradas);
+  };
+
+  if (carregando) return <p className="text-center mt-8">Carregando dados...</p>;
 
   return (
-    <div className="border rounded-xl p-6 w-full max-w-md shadow">
-      <h2 className="text-2xl font-semibold">{empresa.nome}</h2>
-      <p className="text-gray-500">{empresa.ticker}</p>
-      <div className="text-3xl font-bold mt-2">{empresa.preco?.toFixed(2)}</div>
-      <div className="grid grid-cols-4 mt-4 text-center text-sm">
-        <div>
-          <p className="font-semibold">P/L</p>
-          <p className="text-green-700">{empresa.pl?.toFixed(2)}</p>
+    <div className="bg-[#f5f5f5] min-h-screen pt-2">
+      <div className="container mx-auto px-4 sm:px-8 lg:px-20">
+        {/* Campo de Busca */}
+        <div className="flex items-center justify-center mb-10">
+          <input
+            type="text"
+            placeholder="Procurar Empresa"
+            value={busca}
+            onChange={(e) => {
+              setBusca(e.target.value);
+              const termo = e.target.value.toLowerCase();
+              const filtradas = empresas.filter((empresa) =>
+                empresa.nome.toLowerCase().includes(termo) || empresa.ticker.toLowerCase().includes(termo)
+              );
+              setEmpresasFiltradas(filtradas);
+            }}
+            className="w-full max-w-3xl px-4 py-2 border rounded-full focus:outline-none"
+          />
+          <button
+            onClick={handleBusca}
+            className="ml-3 px-6 py-2 bg-green-500 text-white rounded-full hover:bg-green-600 transition"
+          >
+            BUSCAR
+          </button>
         </div>
-        <div>
-          <p className="font-semibold">ROE</p>
-          <p className="text-green-700">{empresa.roe?.toFixed(2)}</p>
-        </div>
-        <div>
-          <p className="font-semibold">DY</p>
-          <p className="text-green-700">{empresa.dy?.toFixed(2)}</p>
-        </div>
-        <div>
-          <p className="font-semibold">PS</p>
-          <p className="text-green-700">{empresa.ps?.toFixed(2)}</p>
+
+        {/* Lista de Empresas */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          {empresasFiltradas.map((empresa) => {
+            const precoColor = empresa.variacao >= 0 ? 'text-green-700' : 'text-red-500';
+
+            return (
+              <div
+                key={empresa.ticker}
+                className="border border-gray-300 rounded-2xl p-6 bg-white shadow-sm w-full"
+              >
+                <div className="flex justify-between items-start mb-2">
+                  <div>
+                    <h2 className="text-xl font-medium text-black leading-tight">{empresa.nome}</h2>
+                    <p className="text-sm text-gray-500 mt-0.5">{empresa.ticker}</p>
+                  </div>
+                  <div className="flex items-center gap-1 text-xl font-semibold">
+                    <span className={`${precoColor}`}>
+                      {empresa.preco.toFixed(2).replace('.', ',')}
+                    </span>
+                    <ChevronDown size={20} className="text-red-500" />
+                  </div>
+                </div>
+
+                <hr className="my-4 border-gray-200" />
+
+                <div className="grid grid-cols-4 gap-y-2 text-center text-sm">
+                  <div>
+                    <p className="font-semibold text-gray-800">P/L</p>
+                    <p className="text-green-700">{empresa.pl.toFixed(2).replace('.', ',')}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-800">ROE</p>
+                    <p className="text-green-700">{empresa.roe.toFixed(2).replace('.', ',')}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-800">DY</p>
+                    <p className="text-green-700">{empresa.dy.toFixed(2).replace('.', ',')}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-800">PS</p>
+                    <p className="text-green-700">{empresa.ps.toFixed(2).replace('.', ',')}</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
