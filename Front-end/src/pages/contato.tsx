@@ -26,7 +26,7 @@ const contatos = [
 
 const Contatos = () => {
   return (
-    <section className="py-10 text-center" id="contato">  
+    <section className="py-10 text-center bg-[#f5f5f5]" id="contato" >  
       <h2 className="text-3xl font-bold mb-10">Entre já em contatos conosco !</h2>
       <div className="flex flex-col md:flex-row justify-center items-center gap-8 px-4">
         {contatos.map((contato, i) => (
