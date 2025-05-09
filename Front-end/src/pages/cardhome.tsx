@@ -86,22 +86,22 @@ export default function Cardhome() {
   if (carregando) return <p>Carregando dados...</p>;
 
   return (
-    <section className="w-full bg-[#f5f5f5] py-10">
+    <section className="w-full bg-[#f5f5f5] py-0">
       <div className="max-w-8xl mx-auto px-2">
         <h2 className="text-2xl font-semibold text-gray-800 mb-8 text-left ml-30">
           Empresas recentes
         </h2>
 
-        <div className="overflow-hidden group max-w-[1240px] mx-auto">
+        <div className="overflow-hidden group max-w-[1200px] mx-auto">
           <div className="flex gap-6 animate-carousel group-hover:paused">
             {empresas.map((empresa, i) => (
               <div
                 key={i}
-                className="min-w-[250px] flex flex-col justify-between bg-white border border-gray-300 rounded-lg p-6 text-center shadow-md"
+                className="flex-none w-[250px] h-[310px] flex flex-col justify-between bg-white border border-gray-300 rounded-lg p-8 text-center shadow-md"
               >
                 {/* Bloco de conteúdo */}
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900 leading-snug">{empresa.nome}</h3>
+                <div className="flex-grow">
+                  <h3 className="text-lg font-semibold text-gray-800 leading-snug truncate">{empresa.nome}</h3>
                   <p className="text-gray-600 mb-4">{empresa.ticker}</p>
 
                   <div className="grid grid-cols-2 text-sm gap-y-4">
@@ -124,8 +124,8 @@ export default function Cardhome() {
                   </div>
                 </div>
 
-                {/* Botão fixo no final com margem superior */}
-                <button className="mt-6 text-sm px-6 py-1 bg-green-500 text-white rounded-md hover:bg-green-600">
+                {/* Botão fixo no final */}
+                <button className="mt-6 text-sm px-3 py-1 bg-green-500 text-white rounded-md hover:bg-green-600">
                   Ver detalhes
                 </button>
               </div>

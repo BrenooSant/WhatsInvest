@@ -116,7 +116,7 @@ export default function EmpresaLista() {
               );
               setEmpresasFiltradas(filtradas);
             }}
-            className="w-full max-w-6xl px-4 py-2 border rounded-full focus:outline-none"
+            className="w-full max-w-5xl px-4 py-2 border rounded-full focus:outline-none"
           />
           <button
             onClick={handleBusca}
@@ -127,7 +127,7 @@ export default function EmpresaLista() {
         </div>
 
         {/* Lista de Empresas */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-0 gap-y-6 justify-center">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-0 gap-y-6 justify-center place-items-center">
           {empresasFiltradas.map((empresa) => {
             const precoColor = empresa.variacao >= 0 ? 'text-green-700' : 'text-red-500';
 
@@ -135,7 +135,8 @@ export default function EmpresaLista() {
               <div
                 key={empresa.ticker}
                 onClick={() => navigate(`/empresa/${empresa.ticker}`)}
-                className="cursor-pointer border border-gray-400 rounded-2xl p-6 bg-white shadow-sm w-120 hover:shadow-md transition"
+                className="cursor-pointer border border-gray-400 rounded-2xl p-6 bg-white shadow-sm w-full max-w-[500px] h-[200px] hover:shadow-md transition"
+
               >
                 <div className="flex justify-between items-start mb-2 ml-2">
                   <div>

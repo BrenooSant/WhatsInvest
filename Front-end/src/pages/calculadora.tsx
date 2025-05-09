@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 type Resultado = {
   valorFinal: string | null;
@@ -9,7 +9,13 @@ type Resultado = {
 const Calculadora = () => {
   const [modo, setModo] = useState<"juros" | "aposentadoria">("juros");
 
-  // Juros compostos
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, []);
+
   const [valInicial, setValInicial] = useState("");
   const [aporte, setAporte] = useState("");
   const [taxa, setTaxa] = useState("");
@@ -22,7 +28,6 @@ const Calculadora = () => {
     jurosAcumulado: null,
   });
 
-  // Aposentadoria
   const [genero, setGenero] = useState("");
   const [dataNasc, setDataNasc] = useState("");
   const [anosContrib, setAnosContrib] = useState("");
@@ -83,7 +88,7 @@ const Calculadora = () => {
         <select
           value={genero}
           onChange={(e) => setGenero(e.target.value)}
-          className="input-style"
+          className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
         >
           <option value="">Gênero</option>
           <option value="masculino">Masculino</option>
@@ -94,32 +99,28 @@ const Calculadora = () => {
           type="date"
           value={dataNasc}
           onChange={(e) => setDataNasc(e.target.value)}
-          className="input-style"
+          className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
         />
 
-<div>
-  <p className="mb-1 font-medium text-sm text-gray-700">Tempo de contribuição</p>
-  <div className="flex gap-4">
-    <div className="flex items-center gap-2">
-      <input
-        type="number"
-        value={anosContrib}
-        onChange={(e) => setAnosContrib(e.target.value)}
-        className="input-style w-20"
-      />
-      <span>Anos</span>
-    </div>
-    <div className="flex items-center gap-2">
-      <input
-        type="number"
-        value={mesesContrib}
-        onChange={(e) => setMesesContrib(e.target.value)}
-        className="input-style w-20"
-      />
-      <span>Meses</span>
-    </div>
-  </div>
-</div>
+        <div className="flex items-center gap-4">
+        <p className="font-medium text-sm text-black border border-gray-600 rounded-md p-2 w-60">
+          Tempo de contribuição
+        </p>
+        <input
+          type="number"
+          value={anosContrib}
+          onChange={(e) => setAnosContrib(e.target.value)}
+          className="w-20 border border-gray-600 rounded-md p-2 focus:outline-none focus:border-[#10BC00]"
+          placeholder="Anos"
+        />
+        <input
+          type="number"
+          value={mesesContrib}
+          onChange={(e) => setMesesContrib(e.target.value)}
+          className="w-20 border border-gray-600 rounded-md p-2 focus:outline-none focus:border-[#10BC00]"
+          placeholder="Meses"
+        />
+      </div>
 
       </div>
 
@@ -130,29 +131,31 @@ const Calculadora = () => {
         CALCULAR
       </button>
 
-      {resAposent && (
-        <div className="mt-6 border-t pt-4 flex justify-around text-center text-sm font-semibold text-gray-700">
-          <div>
-            <p>Tempo necessário</p>
-            <p className="text-black text-lg">{resAposent.necessario}</p>
-          </div>
-          <div>
-            <p>Tempo ainda preciso</p>
-            <p className="text-black text-lg">{resAposent.falta}</p>
-          </div>
+      <div className="mt-6 border-t pt-4 flex justify-around text-center text-12px font-semibold text-gray-700">
+        <div>
+          <p>Tempo necessário</p>
+          <p className={`text-lg ${resAposent ? "text-black" : "text-gray-400 text-sm"}`}>
+            {resAposent?.necessario ?? "—"}
+          </p>
         </div>
-      )}
+        <div>
+          <p>Tempo ainda preciso</p>
+          <p className={`text-lg ${resAposent ? "text-black" : "text-gray-400"}`}>
+            {resAposent?.falta ?? "—"}
+          </p>
+        </div>
+      </div>
     </>
   );
 
   return (
-    <section className="bg-[#f5f5f5] min-h-screen flex flex-col items-center justify-start px-4 pt-0 pb-15">
-      <h2 className="text-3xl font-bold text-center mb-8">
+    <section className="bg-[#f5f5f5] min-h-screen flex flex-col items-center justify-start pt-0 pb-2 -mt-10">
+      <h2 className="text-4xl font-extrabold text-center mb-4">
         Planeje seu futuro financeiro <br />
         <span className="text-green-600">com inteligência.</span>
       </h2>
 
-      <div className="bg-white p-6 md:p-8 rounded-xl shadow-lg w-full h-110 max-w-md border border-gray-300">
+      <div className="bg-white p-6 md:p-8 rounded-xl shadow-2xl w-220 h-125 max-w-lg border border-gray-400">
         <div className="flex justify-center mb-5">
           <button
             onClick={() => setModo("juros")}
@@ -160,7 +163,7 @@ const Calculadora = () => {
           >
             Juros compostos
           </button>
-          <span className="text-gray-400">/</span>
+          <span className="text-gray-400 text-2xl">/</span>
           <button
             onClick={() => setModo("aposentadoria")}
             className={`font-bold ml-2 ${modo === "aposentadoria" ? "text-green-600" : "text-black"}`}
@@ -171,39 +174,40 @@ const Calculadora = () => {
 
         {modo === "juros" ? (
           <>
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-6">
               <input
                 type="number"
                 placeholder="Valor inicial (R$)"
                 value={valInicial}
                 onChange={(e) => setValInicial(e.target.value)}
-                className="input-style"
+                className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
               />
               <input
                 type="number"
                 placeholder="Aportes Mensais (R$)"
                 value={aporte}
                 onChange={(e) => setAporte(e.target.value)}
-                className="input-style"
+                className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
               />
               <input
                 type="number"
                 placeholder="Taxa de Juros (% ao mês)"
                 value={taxa}
                 onChange={(e) => setTaxa(e.target.value)}
-                className="input-style"
+                className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
               />
             </div>
+
             <div className="flex gap-5 mt-6">
               <input
                 type="number"
                 placeholder="Período"
                 value={tempo}
                 onChange={(e) => setTempo(e.target.value)}
-                className="input-style flex-1"
+                className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
               />
               <select
-                className="input-style w-28"
+                className="border border-gray-600 rounded-md p-2 focus:outline-none focus:border-[#10BC00] w-30"
                 value={periodo}
                 onChange={(e) => setPeriodo(e.target.value)}
               >
@@ -211,6 +215,7 @@ const Calculadora = () => {
                 <option value="anos">Anos</option>
               </select>
             </div>
+
             <button
               onClick={calcularJuros}
               className="bg-black text-white font-bold py-2 rounded-full mt-6 w-full hover:bg-green-600 transition"
@@ -218,22 +223,26 @@ const Calculadora = () => {
               CALCULAR
             </button>
 
-            {resultado.valorFinal && (
-              <div className="mt-6 border-t pt-4 flex justify-around text-center text-sm font-semibold text-gray-700">
-                <div>
-                  <p>Valor Final</p>
-                  <p className="text-black text-lg">R$ {resultado.valorFinal}</p>
-                </div>
-                <div>
-                  <p>Valor Investido</p>
-                  <p className="text-black text-lg">R$ {resultado.valorInvestido}</p>
-                </div>
-                <div>
-                  <p>Juros acumulado</p>
-                  <p className="text-black text-lg">R$ {resultado.jurosAcumulado}</p>
-                </div>
+            <div className="mt-6 border-t pt-4 flex justify-around text-center text-sm font-semibold text-gray-700">
+              <div>
+                <p>Valor Final</p>
+                <p className={`text-lg ${resultado.valorFinal ? "text-black" : "text-gray-400"}`}>
+                  R$ {resultado.valorFinal ?? "0,00"}
+                </p>
               </div>
-            )}
+              <div>
+                <p>Valor Investido</p>
+                <p className={`text-lg ${resultado.valorInvestido ? "text-black" : "text-gray-400"}`}>
+                  R$ {resultado.valorInvestido ?? "0,00"}
+                </p>
+              </div>
+              <div>
+                <p>Juros acumulado</p>
+                <p className={`text-lg ${resultado.jurosAcumulado ? "text-black" : "text-gray-400"}`}>
+                  R$ {resultado.jurosAcumulado ?? "0,00"}
+                </p>
+              </div>
+            </div>
           </>
         ) : (
           renderFormularioAposentadoria()
