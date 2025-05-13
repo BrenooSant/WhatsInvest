@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 
 type Resultado = {
   valorFinal: string | null;
@@ -103,25 +104,24 @@ const Calculadora = () => {
         />
 
         <div className="flex items-center gap-4">
-        <p className="font-medium text-sm text-black border border-gray-600 rounded-md p-2 w-60">
-          Tempo de contribuição
-        </p>
-        <input
-          type="number"
-          value={anosContrib}
-          onChange={(e) => setAnosContrib(e.target.value)}
-          className="w-20 border border-gray-600 rounded-md p-2 focus:outline-none focus:border-[#10BC00]"
-          placeholder="Anos"
-        />
-        <input
-          type="number"
-          value={mesesContrib}
-          onChange={(e) => setMesesContrib(e.target.value)}
-          className="w-20 border border-gray-600 rounded-md p-2 focus:outline-none focus:border-[#10BC00]"
-          placeholder="Meses"
-        />
-      </div>
-
+          <p className="font-medium text-sm text-black border border-gray-600 rounded-md p-2 w-60">
+            Tempo de contribuição
+          </p>
+          <input
+            type="number"
+            value={anosContrib}
+            onChange={(e) => setAnosContrib(e.target.value)}
+            className="w-20 border border-gray-600 rounded-md p-2 focus:outline-none focus:border-[#10BC00]"
+            placeholder="Anos"
+          />
+          <input
+            type="number"
+            value={mesesContrib}
+            onChange={(e) => setMesesContrib(e.target.value)}
+            className="w-20 border border-gray-600 rounded-md p-2 focus:outline-none focus:border-[#10BC00]"
+            placeholder="Meses"
+          />
+        </div>
       </div>
 
       <button
@@ -159,94 +159,102 @@ const Calculadora = () => {
         <div className="flex justify-center mb-5">
           <button
             onClick={() => setModo("juros")}
-            className={`font-bold mr-2 ${modo === "juros" ? "text-green-600" : "text-black"}`}
+            className={`font-bold mr-2 ${modo === "juros" ? "text-green-600" : "text-black"} transition-colors duration-300`}
           >
             Juros compostos
           </button>
           <span className="text-gray-400 text-2xl">/</span>
           <button
             onClick={() => setModo("aposentadoria")}
-            className={`font-bold ml-2 ${modo === "aposentadoria" ? "text-green-600" : "text-black"}`}
+            className={`font-bold ml-2 ${modo === "aposentadoria" ? "text-green-600" : "text-black"} transition-colors duration-300`}
           >
             Aposentadoria
           </button>
         </div>
 
-        {modo === "juros" ? (
-          <>
-            <div className="flex flex-col gap-6">
-              <input
-                type="number"
-                placeholder="Valor inicial (R$)"
-                value={valInicial}
-                onChange={(e) => setValInicial(e.target.value)}
-                className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
-              />
-              <input
-                type="number"
-                placeholder="Aportes Mensais (R$)"
-                value={aporte}
-                onChange={(e) => setAporte(e.target.value)}
-                className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
-              />
-              <input
-                type="number"
-                placeholder="Taxa de Juros (% ao mês)"
-                value={taxa}
-                onChange={(e) => setTaxa(e.target.value)}
-                className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
-              />
-            </div>
-
-            <div className="flex gap-5 mt-6">
-              <input
-                type="number"
-                placeholder="Período"
-                value={tempo}
-                onChange={(e) => setTempo(e.target.value)}
-                className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
-              />
-              <select
-                className="border border-gray-600 rounded-md p-2 focus:outline-none focus:border-[#10BC00] w-30"
-                value={periodo}
-                onChange={(e) => setPeriodo(e.target.value)}
-              >
-                <option value="meses">Meses</option>
-                <option value="anos">Anos</option>
-              </select>
-            </div>
-
-            <button
-              onClick={calcularJuros}
-              className="bg-black text-white font-bold py-2 rounded-full mt-6 w-full hover:bg-green-600 transition"
-            >
-              CALCULAR
-            </button>
-
-            <div className="mt-6 border-t pt-4 flex justify-around text-center text-sm font-semibold text-gray-700">
-              <div>
-                <p>Valor Final</p>
-                <p className={`text-lg ${resultado.valorFinal ? "text-black" : "text-gray-400"}`}>
-                  R$ {resultado.valorFinal ?? "0,00"}
-                </p>
-              </div>
-              <div>
-                <p>Valor Investido</p>
-                <p className={`text-lg ${resultado.valorInvestido ? "text-black" : "text-gray-400"}`}>
-                  R$ {resultado.valorInvestido ?? "0,00"}
-                </p>
-              </div>
-              <div>
-                <p>Juros acumulado</p>
-                <p className={`text-lg ${resultado.jurosAcumulado ? "text-black" : "text-gray-400"}`}>
-                  R$ {resultado.jurosAcumulado ?? "0,00"}
-                </p>
-              </div>
-            </div>
-          </>
-        ) : (
-          renderFormularioAposentadoria()
-        )}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={modo}
+            initial={{ opacity: 0, x: modo === "juros" ? -100 : 100 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: modo === "juros" ? 100 : -100 }}
+            transition={{ duration: 0.3, ease: "easeInOut" }}
+            className="flex flex-col gap-6"
+          >
+            {modo === "juros" ? (
+              <>
+                <div className="flex flex-col gap-6">
+                  <input
+                    type="number"
+                    placeholder="Valor inicial (R$)"
+                    value={valInicial}
+                    onChange={(e) => setValInicial(e.target.value)}
+                    className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Aportes Mensais (R$)"
+                    value={aporte}
+                    onChange={(e) => setAporte(e.target.value)}
+                    className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Taxa de Juros (% ao mês)"
+                    value={taxa}
+                    onChange={(e) => setTaxa(e.target.value)}
+                    className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
+                  />
+                </div>
+                <div className="flex gap-5 mt-6">
+                  <input
+                    type="number"
+                    placeholder="Período"
+                    value={tempo}
+                    onChange={(e) => setTempo(e.target.value)}
+                    className="border border-gray-600 rounded-md p-2 w-full focus:outline-none focus:border-[#10BC00]"
+                  />
+                  <select
+                    className="border border-gray-600 rounded-md p-2 focus:outline-none focus:border-[#10BC00] w-30"
+                    value={periodo}
+                    onChange={(e) => setPeriodo(e.target.value)}
+                  >
+                    <option value="meses">Meses</option>
+                    <option value="anos">Anos</option>
+                  </select>
+                </div>
+                <button
+                  onClick={calcularJuros}
+                  className="bg-black text-white font-bold py-2 rounded-full mt-6 w-full hover:bg-green-600 transition"
+                >
+                  CALCULAR
+                </button>
+                <div className="mt-6 border-t pt-4 flex justify-around text-center text-sm font-semibold text-gray-700">
+                  <div>
+                    <p>Valor Final</p>
+                    <p className={`text-lg ${resultado.valorFinal ? "text-black" : "text-gray-400"}`}>
+                      R$ {resultado.valorFinal ?? "0,00"}
+                    </p>
+                  </div>
+                  <div>
+                    <p>Valor Investido</p>
+                    <p className={`text-lg ${resultado.valorInvestido ? "text-black" : "text-gray-400"}`}>
+                      R$ {resultado.valorInvestido ?? "0,00"}
+                    </p>
+                  </div>
+                  <div>
+                    <p>Juros acumulado</p>
+                    <p className={`text-lg ${resultado.jurosAcumulado ? "text-black" : "text-gray-400"}`}>
+                      R$ {resultado.jurosAcumulado ?? "0,00"}
+                    </p>
+                  </div>
+                </div>
+              </>
+            ) : (
+              renderFormularioAposentadoria()
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </section>
   );

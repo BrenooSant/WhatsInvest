@@ -1,16 +1,16 @@
 import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 interface EmpresaData {
   nome: string;
   ticker: string;
   preco: number;
-  pl: number;
-  roe: number;
-  dy: number;
-  ps: number;
+  pl: number | string | null;
+  roe: number | string | null;
+  dy: number | string | null;
+  ps: number | string | null;
   variacao: number;
 }
 
@@ -21,72 +21,15 @@ export default function EmpresaLista() {
   const [busca, setBusca] = useState('');
   const navigate = useNavigate();
 
-  const token = 'nRWJbH5Bp5SGETJjtpSrNi';
-
   useEffect(() => {
     const fetchEmpresas = async () => {
       try {
-        const listaResponse = await axios.get(`https://brapi.dev/api/quote/list?limit=500&token=${token}`);
-        const tickers = listaResponse.data.stocks.map((stock: any) => stock.stock);
-
-        const grupos = [];
-        for (let i = 0; i < tickers.length; i += 10) {
-          grupos.push(tickers.slice(i, i + 10));
-        }
-
-        const todasEmpresas: EmpresaData[] = [];
-
-        for (const grupo of grupos) {
-          const tickersString = grupo.join(',');
-          try {
-            const res = await axios.get(`https://brapi.dev/api/quote/${tickersString}?fundamental=true&token=${token}`);
-            const dados = res.data.results;
-
-            dados.forEach((data: any) => {
-              todasEmpresas.push({
-                nome: data.longName || data.shortName || data.symbol,
-                ticker: data.symbol,
-                preco: data.regularMarketPrice || 0,
-                pl: data.priceEarnings ?? 0,
-                roe: data.financialData?.returnOnEquity ?? 0,
-                dy: data.summaryDetail?.dividendYield ?? 0,
-                ps:
-                  data.financialData?.totalRevenue && data.marketCap
-                    ? data.marketCap / data.financialData.totalRevenue
-                    : 0,
-                variacao: data.regularMarketChangePercent || 0,
-              });
-            });
-          } catch (err) {
-            for (const ticker of grupo) {
-              try {
-                const res = await axios.get(`https://brapi.dev/api/quote/${ticker}?fundamental=true&token=${token}`);
-                const data = res.data.results[0];
-
-                todasEmpresas.push({
-                  nome: data.longName || data.shortName || data.symbol,
-                  ticker: data.symbol,
-                  preco: data.regularMarketPrice || 0,
-                  pl: data.priceEarnings ?? 0,
-                  roe: data.financialData?.returnOnEquity ?? 0,
-                  dy: data.summaryDetail?.dividendYield ?? 0,
-                  ps:
-                    data.financialData?.totalRevenue && data.marketCap
-                      ? data.marketCap / data.financialData.totalRevenue
-                      : 0,
-                  variacao: data.regularMarketChangePercent || 0,
-                });
-              } catch (e) {
-                console.warn(`Ticker inválido: ${ticker}`);
-              }
-            }
-          }
-        }
-
+        const response = await axios.get('http://localhost:8000/api/companies');
+        const todasEmpresas: EmpresaData[] = response.data;
         setEmpresas(todasEmpresas);
         setEmpresasFiltradas(todasEmpresas);
       } catch (error) {
-        console.error('Erro ao buscar dados:', error);
+        console.error('Erro ao buscar dados do back-end:', error);
       } finally {
         setCarregando(false);
       }
@@ -133,6 +76,20 @@ export default function EmpresaLista() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-0 gap-y-6 justify-center place-items-center">
           {empresasFiltradas.map((empresa) => {
             const precoColor = empresa.variacao >= 0 ? 'text-green-700' : 'text-red-500';
+            const chevronIcon =
+              empresa.variacao >= 0 ? (
+                <ChevronUp size={20} className={precoColor} />
+              ) : (
+                <ChevronDown size={20} className={precoColor} />
+              );
+
+            const formatValor = (valor: number | string | null, isPercent = false) => {
+              if (valor === null || valor === 'N/A') return 'N/A';
+              const numero = typeof valor === 'number' ? valor : parseFloat(valor);
+              return isPercent
+                ? `${numero.toFixed(2).replace('.', ',')}%`
+                : numero.toFixed(2).replace('.', ',');
+            };
 
             return (
               <div
@@ -146,10 +103,10 @@ export default function EmpresaLista() {
                     <p className="text-sm text-gray-500 mt-0.5">{empresa.ticker}</p>
                   </div>
                   <div className="flex items-center gap-1 text-xl font-semibold">
-                    <span className={`${precoColor}`}>
+                    <span className={precoColor}>
                       {empresa.preco.toFixed(2).replace('.', ',')}
                     </span>
-                    <ChevronDown size={20} className="text-red-500" />
+                    {chevronIcon}
                   </div>
                 </div>
 
@@ -158,19 +115,19 @@ export default function EmpresaLista() {
                 <div className="grid grid-cols-4 gap-y-2 text-center text-sm">
                   <div>
                     <p className="font-semibold text-gray-800">P/L</p>
-                    <p className="text-green-700">{empresa.pl.toFixed(2).replace('.', ',')}</p>
+                    <p className="text-green-700">{formatValor(empresa.pl)}</p>
                   </div>
                   <div>
                     <p className="font-semibold text-gray-800">ROE</p>
-                    <p className="text-green-700">{(empresa.roe * 100).toFixed(2).replace('.', ',')}%</p>
+                    <p className="text-green-700">{formatValor(empresa.roe, true)}</p>
                   </div>
                   <div>
                     <p className="font-semibold text-gray-800">DY</p>
-                    <p className="text-green-700">{(empresa.dy * 100).toFixed(2).replace('.', ',')}%</p>
+                    <p className="text-green-700">{formatValor(empresa.dy, true)}</p>
                   </div>
                   <div>
                     <p className="font-semibold text-gray-800">PS</p>
-                    <p className="text-green-700">{empresa.ps.toFixed(2).replace('.', ',')}</p>
+                    <p className="text-green-700">{formatValor(empresa.ps)}</p>
                   </div>
                 </div>
               </div>
