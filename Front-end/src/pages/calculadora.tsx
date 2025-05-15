@@ -148,13 +148,13 @@ const Calculadora = () => {
 
   return (
     <section className="bg-[#f5f5f5] min-h-screen flex flex-col items-center justify-start pt-4 pb-4 -mt-12">
-      <h2 className="text-4xl font-extrabold text-center mb-2">
+      <h2 className="text-4xl font-extrabold text-center mb-4">
         Planeje seu futuro financeiro <br />
         <span className="text-green-600">com inteligência.</span>
       </h2>
 
       <motion.div
-        className="bg-white px-6 py-8 md:p-10 rounded-xl shadow-2xl w-[600px] max-w-2xl border border-gray-300 relative"
+        className="bg-white px-6 py-8 md:p-10 rounded-xl shadow-2xl w-[500px] max-w-2xl border border-gray-300 relative"
         animate={{ rotateY: modo === "juros" ? 0 : 180 }}
         transition={{ duration: 0.6, ease: "easeInOut" }}
         style={{ transformStyle: "preserve-3d" }}
