@@ -6,7 +6,7 @@ const Sob = () => {
     <section className="flex flex-col md:flex-row items-center justify-between px-6 md:px-24 py-20 bg-[#f5f5f5]" id="sobre">
       {/* Texto */}
       <div className="md:w-2/3 space-y-4 text-gray-800 ml-12">
-        <h2 className="text-4xl font-extrabold underline underline-offset-8 decoration-[#5fc453] mb-6">
+        <h2 className="text-4xl font-semibold underline underline-offset-8 decoration-[#5fc453] mb-8">
           Quem somos?
         </h2>
         <p className="text-lg leading-relaxed font-medium">

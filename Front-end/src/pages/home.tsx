@@ -12,7 +12,7 @@ const Home: React.FC = () => {
   return (
     <>
       {/* Hero Section */}
-      <section className="flex flex-col items-center justify-between md:flex-row md:px-26 md:py-16 bg-[#f5f5f5]">
+      <section className="flex flex-col items-center justify-between md:flex-row md:px-28 md:py-20 bg-[#f5f5f5]">
         {/* Lado esquerdo */}
         <div className="flex flex-col gap-3 w-[300px] -mt-[100px] flex-1">
           <h1 className="text-[40px] font-semibold text-[#2d2d2d] leading-none mb-8">
@@ -25,8 +25,7 @@ const Home: React.FC = () => {
 
           <button
             onClick={() => navigate("/empresas")}
-            className="bg-[#6ad152] text-white px-6 py-3 rounded-md mb-[4.2rem] w-fit hover:bg-[#5cc746] transition"
-          >
+            className="bg-[#6ad152] text-white px-6 py-3 rounded-md mb-[4.2rem] w-fit hover:bg-[#5cc746] transition">
             Explorar empresas
           </button>
 
@@ -42,8 +41,8 @@ const Home: React.FC = () => {
 
             <button
               onClick={() => navigate("/empresas")}
-              className="bg-[#6ad152] text-white px-4 py-2 rounded-[8px] hover:bg-[#5cc746] transition">
-              BUSCAR
+              className="bg-[#6ad152] text-white px-3 py-2 rounded-[8px] hover:bg-[#5cc746] transition">
+              Buscar
             </button>
           </div>
         </div>

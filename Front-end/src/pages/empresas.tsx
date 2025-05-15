@@ -1,15 +1,16 @@
 import axios from 'axios';
 import { useEffect, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 interface EmpresaData {
   nome: string;
   ticker: string;
   preco: number;
-  pl: number;
-  roe: number;
-  dy: number;
-  ps: number;
+  pl: number | string | null;
+  roe: number | string | null;
+  dy: number | string | null;
+  ps: number | string | null;
   variacao: number;
 }
 
@@ -18,67 +19,17 @@ export default function EmpresaLista() {
   const [empresasFiltradas, setEmpresasFiltradas] = useState<EmpresaData[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
-
-  const token = 'kusK5T3X4wMjG52G3ibyJ1';
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchEmpresas = async () => {
       try {
-        const listaResponse = await axios.get(`https://brapi.dev/api/quote/list?limit=120&token=${token}`);
-        const tickers = listaResponse.data.stocks.map((stock: any) => stock.stock);
-
-        const grupos = [];
-        for (let i = 0; i < tickers.length; i += 10) {
-          grupos.push(tickers.slice(i, i + 10));
-        }
-
-        const todasEmpresas: EmpresaData[] = [];
-
-        for (const grupo of grupos) {
-          const tickersString = grupo.join(',');
-          try {
-            const res = await axios.get(`https://brapi.dev/api/quote/${tickersString}?fundamental=true&token=${token}`);
-            const dados = res.data.results;
-
-            dados.forEach((data: any) => {
-              todasEmpresas.push({
-                nome: data.longName || data.shortName || data.symbol,
-                ticker: data.symbol,
-                preco: data.regularMarketPrice || 0,
-                pl: data.priceEarnings || 0,
-                roe: data.returnOnEquity || 0,
-                dy: data.dividendYield || 0,
-                ps: data.priceToSales || 0,
-                variacao: data.regularMarketChangePercent || 0,
-              });
-            });
-          } catch (err) {
-            for (const ticker of grupo) {
-              try {
-                const res = await axios.get(`https://brapi.dev/api/quote/${ticker}?fundamental=true&token=${token}`);
-                const data = res.data.results[0];
-
-                todasEmpresas.push({
-                  nome: data.longName || data.shortName || data.symbol,
-                  ticker: data.symbol,
-                  preco: data.regularMarketPrice || 0,
-                  pl: data.priceEarnings || 0,
-                  roe: data.returnOnEquity || 0,
-                  dy: data.dividendYield || 0,
-                  ps: data.priceToSales || 0,
-                  variacao: data.regularMarketChangePercent || 0,
-                });
-              } catch (e) {
-                console.warn(`Ticker inválido: ${ticker}`);
-              }
-            }
-          }
-        }
-
+        const response = await axios.get('http://localhost:8000/api/companies');
+        const todasEmpresas: EmpresaData[] = response.data;
         setEmpresas(todasEmpresas);
         setEmpresasFiltradas(todasEmpresas);
       } catch (error) {
-        console.error('Erro ao buscar dados:', error);
+        console.error('Erro ao buscar dados do back-end:', error);
       } finally {
         setCarregando(false);
       }
@@ -87,63 +38,75 @@ export default function EmpresaLista() {
     fetchEmpresas();
   }, []);
 
-  const handleBusca = () => {
-    const termo = busca.toLowerCase();
-    const filtradas = empresas.filter((empresa) =>
-      empresa.nome.toLowerCase().includes(termo) || empresa.ticker.toLowerCase().includes(termo)
+  const handleBusca = (termo: string) => {
+    const filtro = termo.toLowerCase();
+    const filtradas = empresas.filter(
+      (empresa) =>
+        empresa.nome.toLowerCase().includes(filtro) || empresa.ticker.toLowerCase().includes(filtro)
     );
     setEmpresasFiltradas(filtradas);
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setBusca(e.target.value);
+    handleBusca(e.target.value);
   };
 
   if (carregando) return <p className="text-center mt-8">Carregando dados...</p>;
 
   return (
-    <div className="bg-[#f5f5f5] min-h-screen pt-2">
+    <div className="bg-[#f5f5f5] min-h-screen pt-0">
       <div className="container mx-auto px-4 sm:px-8 lg:px-20">
-        {/* Campo de Busca */}
-        <div className="flex items-center justify-center mb-10">
+        <div className="flex items-center justify-center mb-9">
           <input
             type="text"
             placeholder="Procurar Empresa"
             value={busca}
-            onChange={(e) => {
-              setBusca(e.target.value);
-              const termo = e.target.value.toLowerCase();
-              const filtradas = empresas.filter((empresa) =>
-                empresa.nome.toLowerCase().includes(termo) || empresa.ticker.toLowerCase().includes(termo)
-              );
-              setEmpresasFiltradas(filtradas);
-            }}
-            className="w-full max-w-3xl px-4 py-2 border rounded-full focus:outline-none"
+            onChange={handleInputChange}
+            className="w-full max-w-5xl px-4 py-2 border rounded-full focus:outline-none"
           />
           <button
-            onClick={handleBusca}
+            onClick={() => handleBusca(busca)}
             className="ml-3 px-6 py-2 bg-green-500 text-white rounded-full hover:bg-green-600 transition"
           >
             BUSCAR
           </button>
         </div>
 
-        {/* Lista de Empresas */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-0 gap-y-6 justify-center place-items-center">
           {empresasFiltradas.map((empresa) => {
             const precoColor = empresa.variacao >= 0 ? 'text-green-700' : 'text-red-500';
+            const chevronIcon =
+              empresa.variacao >= 0 ? (
+                <ChevronUp size={20} className={precoColor} />
+              ) : (
+                <ChevronDown size={20} className={precoColor} />
+              );
+
+            const formatValor = (valor: number | string | null, isPercent = false) => {
+              if (valor === null || valor === 'N/A') return 'N/A';
+              const numero = typeof valor === 'number' ? valor : parseFloat(valor);
+              return isPercent
+                ? `${numero.toFixed(2).replace('.', ',')}%`
+                : numero.toFixed(2).replace('.', ',');
+            };
 
             return (
               <div
                 key={empresa.ticker}
-                className="border border-gray-300 rounded-2xl p-6 bg-white shadow-sm w-full"
+                onClick={() => navigate(`/empresa/${empresa.ticker}`)}
+                className="cursor-pointer border border-gray-400 rounded-2xl p-6 bg-white shadow-sm w-full max-w-[500px] h-[200px] hover:shadow-md transition"
               >
-                <div className="flex justify-between items-start mb-2">
+                <div className="flex justify-between items-start mb-2 ml-2">
                   <div>
                     <h2 className="text-xl font-medium text-black leading-tight">{empresa.nome}</h2>
                     <p className="text-sm text-gray-500 mt-0.5">{empresa.ticker}</p>
                   </div>
                   <div className="flex items-center gap-1 text-xl font-semibold">
-                    <span className={`${precoColor}`}>
+                    <span className={precoColor}>
                       {empresa.preco.toFixed(2).replace('.', ',')}
                     </span>
-                    <ChevronDown size={20} className="text-red-500" />
+                    {chevronIcon}
                   </div>
                 </div>
 
@@ -152,19 +115,19 @@ export default function EmpresaLista() {
                 <div className="grid grid-cols-4 gap-y-2 text-center text-sm">
                   <div>
                     <p className="font-semibold text-gray-800">P/L</p>
-                    <p className="text-green-700">{empresa.pl.toFixed(2).replace('.', ',')}</p>
+                    <p className="text-green-700">{formatValor(empresa.pl)}</p>
                   </div>
                   <div>
                     <p className="font-semibold text-gray-800">ROE</p>
-                    <p className="text-green-700">{empresa.roe.toFixed(2).replace('.', ',')}</p>
+                    <p className="text-green-700">{formatValor(empresa.roe, true)}</p>
                   </div>
                   <div>
                     <p className="font-semibold text-gray-800">DY</p>
-                    <p className="text-green-700">{empresa.dy.toFixed(2).replace('.', ',')}</p>
+                    <p className="text-green-700">{formatValor(empresa.dy, true)}</p>
                   </div>
                   <div>
                     <p className="font-semibold text-gray-800">PS</p>
-                    <p className="text-green-700">{empresa.ps.toFixed(2).replace('.', ',')}</p>
+                    <p className="text-green-700">{formatValor(empresa.ps)}</p>
                   </div>
                 </div>
               </div>
