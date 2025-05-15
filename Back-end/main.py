@@ -1,6 +1,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from services import brapi
+from services import recents
+
+
 
 app = FastAPI()
 
@@ -15,6 +18,11 @@ app.add_middleware(
 @app.get("/")
 def read_root():
     return {"message": "API do WhatsInvest está rodando!"}
+
+
+@app.get("/api/empresas/recentes")
+async def empresas_recentes():
+    return await recents.get_recent_companies()
 
 @app.get("/api/companies")
 async def get_companies(limit: int = 15):
