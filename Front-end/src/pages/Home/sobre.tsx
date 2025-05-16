@@ -1,11 +1,41 @@
-import React from "react";
+import React, { useEffect } from "react";
 import icon from "/Group.svg";
+import { motion, useAnimation } from "framer-motion";
+import { useInView } from "react-intersection-observer";
 
 const Sob = () => {
+  const controls = useAnimation();
+  const [ref, inView] = useInView({
+    threshold: 0.2,
+    triggerOnce: true,
+  });
+
+  useEffect(() => {
+    if (inView) {
+      controls.start("visible");
+    }
+  }, [inView, controls]);
+
+  const variants = {
+    hidden: { opacity: 0, y: 60 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: 0.9, ease: "easeOut" },
+    },
+  };
+
   return (
-    <section className="flex flex-col md:flex-row items-center justify-between px-6 md:px-24 py-20 bg-[#f5f5f5]" id="sobre">
+    <motion.section
+      ref={ref}
+      initial="hidden"
+      animate={controls}
+      variants={variants}
+      className="flex flex-col md:flex-row items-center justify-between px-6 md:px-24 py-20 bg-[#f5f5f5]"
+      id="sobre"
+    >
       {/* Texto */}
-      <div className="w-full md:w-2/3 space-y-4 text-gray-800 text-center md:text-left md:ml-12">
+      <div className="w-full md:w-2/3 space-y-4 text-gray-800 text-center md:text-left md:ml-20">
         <h2 className="text-4xl font-semibold underline underline-offset-8 decoration-[#5fc453] mb-8">
           Quem somos?
         </h2>
@@ -34,7 +64,7 @@ const Sob = () => {
           className="w-[300px] md:w-[400px] h-auto object-contain"
         />
       </div>
-    </section>
+    </motion.section>
   );
 };
 
