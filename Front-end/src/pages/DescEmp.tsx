@@ -85,7 +85,7 @@ const EmpresaDetalhesPage = () => {
 
       {/* Cabeçalho da empresa com indicadores */}
       <div className="bg-white rounded-lg shadow-md p-6 w-full max-w-6xl flex flex-col space-y-6">
-        <div className="flex flex-col md:flex-row justify-between items-center">
+        <div className="flex flex-col md:flex-row justify-between items-center mb-15">
           <div className="flex items-center space-x-4">
             {empresa.logoUrl ? (
               <img src={empresa.logoUrl} alt="Logo" className="w-20 h-20 rounded-lg object-contain" />
@@ -116,7 +116,7 @@ const EmpresaDetalhesPage = () => {
             { nome: "P/S", valor: empresa.ps, unit: "" },
           ].map(({ nome, valor, unit }) => (
             <div key={nome} className="flex flex-col items-center">
-              <p className="uppercase text-sm text-gray-500 mb-2">{nome}</p>
+              <p className="uppercase text-lg text-[#000000] mb-1">{nome}</p>
               <div className="bg-white border border-gray-300 rounded-lg shadow-sm p-4 w-full text-center">
                 <p className="text-lg font-bold text-green-600">
                   {valor.toFixed(2)}
@@ -129,10 +129,10 @@ const EmpresaDetalhesPage = () => {
       </div>
 
       {/* Rentabilidade */}
-      <div className="bg-white rounded-lg shadow-md p-6 w-full max-w-6xl">
-        <h3 className="text-lg font-semibold mb-4">Rentabilidade {empresa.nome}</h3>
-        <div className="flex justify-between text-gray-500 text-sm">
-          {["1 ano", "9 meses", "6 meses", "3 meses", "1 mês", "Hoje"].map((periodo) => (
+      <div className="bg-white rounded-lg shadow-md p-10 w-full max-w-6xl">
+        <h3 className="text-lg font-semibold mb-8">Rentabilidade {empresa.nome}</h3>
+        <div className="flex justify-between text-gray-700 text-sm border-b-gray-500">
+          {["1 ano ","|", "9 meses","|", "6 meses","|", "3 meses","|", "1 mês","|", "Hoje"].map((periodo) => (
             <span key={periodo}>{periodo}</span>
           ))}
         </div>
@@ -143,11 +143,11 @@ const EmpresaDetalhesPage = () => {
         <h3 className="text-lg font-semibold mb-6">Resultados Financeiros</h3>
         <div className="flex flex-col md:flex-row gap-6">
           {/* Tabela à esquerda */}
-          <div className="w-full md:w-1/2 overflow-x-auto">
+          <div className="w-full md:w-1/2 overflow-x-auto mt-6">
             <table className="w-full border-collapse text-center">
               <thead>
                 <tr className="bg-gray-100 min-h-16">
-                  <th className="p-4 border border-gray-300 text-sm font-semibold">Métrica</th>
+                  <th className="p-4 bg-[#ffffff] border-b-gray-300 text-sm font-semibold"></th>
                   <th className="p-4 border border-gray-300 text-sm font-semibold">2018</th>
                   <th className="p-4 border border-gray-300 text-sm font-semibold">2020</th>
                   <th className="p-4 border border-gray-300 text-sm font-semibold">2021</th>
@@ -184,33 +184,33 @@ const EmpresaDetalhesPage = () => {
       </div>
 
       {/* Resumo Executivo */}
-      <div className="w-full max-w-6xl">
-        <h3 className="text-lg font-semibold mb-4">Resumo Ejecutivo {empresa.nome}</h3>
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="bg-white rounded-lg shadow-md p-4">
-            <p className="font-semibold mb-1">Conclusão</p>
-            <p className="text-gray-600">
-              Análise detalhada da empresa baseada nos dados financeiros disponíveis...
-            </p>
-          </div>
-          <div className="bg-white rounded-lg shadow-md p-4">
-            <p className="font-semibold mb-1">Pontos Positivos</p>
-            <p className="text-gray-600">Crescimento consistente, boa gestão...</p>
-          </div>
-          <div className="bg-white rounded-lg shadow-md p-4">
-            <p className="font-semibold mb-1">Pontos Negativos</p>
-            <p className="text-gray-600">Volatilidade no mercado, dívidas...</p>
-          </div>
-          <div className="bg-white rounded-lg shadow-md p-4">
-            <p className="font-semibold mb-1">Pontos de Atenção</p>
-            <p className="text-gray-600">Riscos regulatórios, competição...</p>
-          </div>
-          <div className="bg-white rounded-lg shadow-md p-4 md:col-span-2 lg:col-span-1">
-            <p className="font-semibold mb-1">Previsão para 2026</p>
-            <p className="text-gray-600">Projeção de crescimento de X%...</p>
+        <div className="w-full max-w-6xl">
+          <h3 className="text-lg font-semibold mb-4">Resumo Executivo {empresa.nome}</h3>
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40">
+              <p className="font-semibold mb-1 text-sm">Conclusão</p>
+              <p className="text-gray-600 text-sm flex-1">
+                Análise detalhada da empresa baseada nos dados financeiros disponíveis...
+              </p>
+            </div>
+            <div className="bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40">
+              <p className="font-semibold mb-1 text-sm">Pontos Positivos</p>
+              <p className="text-gray-600 text-sm flex-1">Crescimento consistente, boa gestão...</p>
+            </div>
+            <div className="bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40">
+              <p className="font-semibold mb-1 text-sm">Pontos Negativos</p>
+              <p className="text-gray-600 text-sm flex-1">Volatilidade no mercado, dívidas...</p>
+            </div>
+            <div className="bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40">
+              <p className="font-semibold mb-1 text-sm">Pontos de Atenção</p>
+              <p className="text-gray-600 text-sm flex-1">Riscos regulatórios, competição...</p>
+            </div>
+            <div className="bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40">
+              <p className="font-semibold mb-1 text-sm">Previsão para 2026</p>
+              <p className="text-gray-600 text-sm flex-1">Projeção de crescimento de X%...</p>
+            </div>
           </div>
         </div>
-      </div>
     </div>
   );
 };
