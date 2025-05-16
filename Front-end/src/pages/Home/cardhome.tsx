@@ -39,9 +39,10 @@ export default function Cardhome() {
   return (
     <section className="w-full bg-[#f5f5f5] py-0">
       <div className="max-w-8xl mx-auto px-2">
-        <h2 className="text-2xl font-semibold text-gray-800 mb-8 text-left ml-30">
-          Empresas recentes
+        <h2 className="text-2xl font-semibold text-gray-800 mb-8 text-center md:text-left md:pl-35">
+        Empresas recentes
         </h2>
+
 
         <div className="overflow-hidden group max-w-[1200px] mx-auto">
           <div className="flex gap-6 animate-carousel group-hover:paused">
