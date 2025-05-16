@@ -60,7 +60,7 @@ async def get_company(ticker: str):
             "dy": dy,
             "pl": pl,
             "ps": ps,
-            "logoUrl": result.get("logourl") or result.get("logo_url")  # opcional
+            "logoUrl": result.get("logourl") or result.get("logo_url")  
         }
 
     except Exception as e:
