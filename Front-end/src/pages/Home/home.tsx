@@ -12,12 +12,12 @@ const Home: React.FC = () => {
   return (
     <>
       {/* Hero Section */}
-      <section className="flex flex-col items-center gap-4 px-4 md:px-2 py-2 bg-[#f5f5f5]">
+      <section className="flex flex-col items-center gap-4 px-2 md:px-2 py-2 bg-[#f5f5f5]">
         {/* Container principal: duas colunas no desktop, empilhado no mobile */}
         <div className="flex flex-col md:flex-row w-full gap-4">
           {/* Coluna esquerda: texto + botão */}
           <div className="flex flex-col flex-1 w-full max-w-2xl order-1">
-            <div className="flex flex-col gap-2 text-center md:text-left">
+            <div className="flex flex-col gap-2 items-center md:items-start text-center md:text-left ml-0 md:ml-35">
               <h1 className="text-[32px] md:text-[40px] font-semibold text-[#2d2d2d] leading-tight">
                 Descubra oportunidades na bolsa com inteligência.
               </h1>
@@ -39,13 +39,13 @@ const Home: React.FC = () => {
             <img
               src={illustration}
               alt="Ilustração"
-              className="w-full max-w-[380px] md:max-w-[380px]"
+              className="w-full max-w-[320px] md:max-w-[320px]"
             />
           </div>
         </div>
 
-        {/* Barra de busca: abaixo de tudo no desktop, abaixo da imagem no mobile */}
-        <div className="flex flex-col sm:flex-row gap-2 w-7xl max-w-[1400px] mx-auto order-3 mt-4">
+        {/* Barra de busca */}
+        <div className="flex flex-col sm:flex-row gap-2 w-full max-w-screen-xl px-4 md:px-4 mx-auto order-3 mt-4 mb-8">
           <div className="flex items-center border border-[#594F4F] rounded-[15px] px-1 py-1 flex-1 bg-white">
             <HiOutlineSearch className="text-xl text-[#999] mr-2" />
             <input
