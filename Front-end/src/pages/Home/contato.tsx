@@ -2,6 +2,12 @@ import { FaEnvelope, FaWhatsapp, FaInstagram } from "react-icons/fa";
 import { motion, useAnimation } from "framer-motion";
 import { useInView } from "react-intersection-observer";
 import { useEffect } from "react";
+import { useTheme } from "../../ThemeContext"; // Ajuste o caminho conforme a estrutura do projeto
+
+// Defina uma interface para as props
+interface ContatosProps {
+  isDarkMode: boolean;
+}
 
 const contatos = [
   {
@@ -27,7 +33,7 @@ const contatos = [
   },
 ];
 
-const Contatos = () => {
+const Contatos: React.FC<ContatosProps> = ({ isDarkMode }) => {
   const controls = useAnimation();
   const [ref, inView] = useInView({
     threshold: 0.15,
@@ -54,7 +60,13 @@ const Contatos = () => {
   };
 
   return (
-    <section className="py-10 text-center bg-[#f5f5f5]" id="contato" ref={ref}>
+    <section
+      className={`py-10 text-center ${
+        isDarkMode ? "bg-[#27413C] text-white" : "bg-[#f5f5f5] text-gray-800"
+      }`}
+      id="contato"
+      ref={ref}
+    >
       <h2 className="text-3xl font-bold mb-10">Entre já em contatos conosco !</h2>
 
       <div className="flex gap-8 px-4 overflow-x-auto md:overflow-visible md:flex-wrap justify-center scroll-smooth">
@@ -65,12 +77,30 @@ const Contatos = () => {
             initial="hidden"
             animate={controls}
             variants={cardVariants}
-            className="flex-shrink-0 md:flex-shrink md:flex-grow-0 bg-neutral-50 p-6 rounded-xl border border-gray-700 shadow-md w-[245px] h-[315px] flex flex-col items-center"
+            className={`flex-shrink-0 md:flex-shrink md:flex-grow-0 p-6 rounded-xl border shadow-md w-[245px] h-[315px] flex flex-col items-center ${
+              isDarkMode
+                ? "bg-[#42772D] border-[#EDFDFD] text-white"
+                : "bg-neutral-50 border-gray-700 text-black"
+            }`}
           >
-            <div className="mb-6 text-black">{contato.icon}</div>
+            <div
+              className={`mb-6 ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}
+            >
+              {contato.icon}
+            </div>
             <h3 className="text-xl font-semibold mb-6">{contato.title}</h3>
-            <p className="text-gray-600 mb-4 text-1xl">{contato.description}</p>
-            <button className={`${contato.bg} text-white font-bold py-2 px-3 rounded-full mt-8`}>
+            <p
+              className={`text-1xl mb-4 ${
+                isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
+              }`}
+            >
+              {contato.description}
+            </p>
+            <button
+              className={`${
+                isDarkMode ? "bg-[#00FF51] hover:bg-[#529437]" : contato.bg
+              } text-white font-bold py-2 px-3 rounded-full mt-8 transition-colors`}
+            >
               {contato.button}
             </button>
           </motion.div>
@@ -78,6 +108,12 @@ const Contatos = () => {
       </div>
     </section>
   );
+};
+
+// Wrapper para passar isDarkMode via ThemeContext
+const ContatosWithTheme: React.FC = () => {
+  const { isDarkMode } = useTheme();
+  return <Contatos isDarkMode={isDarkMode} />;
 };
 
 export default Contatos;
