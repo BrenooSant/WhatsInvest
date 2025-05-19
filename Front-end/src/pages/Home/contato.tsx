@@ -62,7 +62,7 @@ const Contatos: React.FC<ContatosProps> = ({ isDarkMode }) => {
   return (
     <section
       className={`py-10 text-center ${
-        isDarkMode ? "bg-[#27413C] text-white" : "bg-[#f5f5f5] text-gray-800"
+        isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-gray-800"
       }`}
       id="contato"
       ref={ref}
@@ -79,8 +79,8 @@ const Contatos: React.FC<ContatosProps> = ({ isDarkMode }) => {
             variants={cardVariants}
             className={`flex-shrink-0 md:flex-shrink md:flex-grow-0 p-6 rounded-xl border shadow-md w-[245px] h-[315px] flex flex-col items-center ${
               isDarkMode
-                ? "bg-[#42772D] border-[#EDFDFD] text-white"
-                : "bg-neutral-50 border-gray-700 text-black"
+                ? "bg-[#27413C] border-[#EDFDFD] text-white border border-[#EDDFDF]"
+                    : "bg-white border border-gray-300 text-black"
             }`}
           >
             <div
