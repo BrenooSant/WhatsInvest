@@ -61,7 +61,7 @@ export default function EmpresaLista() {
   );
 
   return (
-    <div className={`min-h-screen pt-0 ${isDarkMode ? "bg-[#1a1a1a]" : "bg-[#f5f5f5]"}`}>
+    <div className={`min-h-screen pt-0 ${isDarkMode ? "bg-[#01221B]" : "bg-[#f5f5f5]"}`}>
       <div className="container mx-auto px-4 sm:px-8 lg:px-20">
         <div className="flex items-center justify-center mb-9">
           <input
@@ -71,7 +71,7 @@ export default function EmpresaLista() {
             onChange={handleInputChange}
             className={`w-full max-w-5xl px-4 py-2 border rounded-full focus:outline-none ${
               isDarkMode
-                ? "border-[#EDFDFD] bg-[#42772D] text-white focus:border-[#10BC00]"
+                ? "bg-[#27413c7f] border-[#EDFDFD] text-white focus:border-[#10BC00]"
                 : "border-gray-400 bg-white text-black focus:border-green-500"
             }`}
           />
@@ -111,7 +111,7 @@ export default function EmpresaLista() {
                 onClick={() => navigate(`/empresa/${empresa.ticker}`)}
                 className={`cursor-pointer border rounded-2xl p-6 shadow-sm w-full max-w-[500px] h-[200px] hover:shadow-md transition ${
                   isDarkMode
-                    ? "border-[#EDFDFD] bg-[#42772D] text-white"
+                    ? "border-[#EDFDFD] bg-[#2f2891] text-white"
                     : "border-gray-400 bg-white text-black"
                 }`}
               >

@@ -8,6 +8,13 @@ type Resultado = {
   jurosAcumulado: string | null;
 };
 
+type ResultadoAposentadoria = {
+  idadeNecessaria: string;
+  idadeFaltante: string;
+  contribuicaoNecessaria: string;
+  contribuicaoFaltante: string;
+};
+
 const Calculadora: React.FC = () => {
   const [modo, setModo] = useState<"juros" | "aposentadoria">("juros");
   const { isDarkMode } = useTheme();
@@ -38,7 +45,7 @@ const Calculadora: React.FC = () => {
   const [anosContrib, setAnosContrib] = useState("");
   const [mesesContrib, setMesesContrib] = useState("");
 
-  const [resAposent, setResAposent] = useState<{ necessario: string; falta: string } | null>(null);
+  const [resAposent, setResAposent] = useState<ResultadoAposentadoria | null>(null);
 
   const calcularJuros = () => {
     const P = parseFloat(valInicial) || 0;
@@ -63,27 +70,49 @@ const Calculadora: React.FC = () => {
     const dataNascimento = new Date(dataNasc);
     const hoje = new Date();
 
-    const idade = hoje.getFullYear() - dataNascimento.getFullYear();
+    // Calcular a idade atual considerando o mês e o dia
+    let idade = hoje.getFullYear() - dataNascimento.getFullYear();
+    const mesAtual = hoje.getMonth();
+    const mesNasc = dataNascimento.getMonth();
+    const diaAtual = hoje.getDate();
+    const diaNasc = dataNascimento.getDate();
+
+    if (mesAtual < mesNasc || (mesAtual === mesNasc && diaAtual < diaNasc)) {
+      idade--;
+    }
+
     const anosContribuicao = parseInt(anosContrib) || 0;
     const mesesContribuicao = parseInt(mesesContrib) || 0;
-
     const totalContribMeses = anosContribuicao * 12 + mesesContribuicao;
 
     const idadeMinima = genero === "masculino" ? 65 : 62;
     const contribuicaoMinimaMeses = (genero === "masculino" ? 20 : 15) * 12;
 
-    const faltaContribuicaoMeses = Math.max(contribuicaoMinimaMeses - totalContribMeses, 0);
+    // Calcular idade faltante
+    const mesesFaltantesIdade = (idadeMinima - idade) * 12;
+    const anosFaltantesIdade = Math.floor(mesesFaltantesIdade / 12);
+    const mesesRestantesIdade = mesesFaltantesIdade % 12;
 
+    const textoIdadeFaltante =
+      mesesFaltantesIdade <= 0
+        ? "Você já atingiu a idade mínima."
+        : `${anosFaltantesIdade} anos e ${mesesRestantesIdade} meses`;
+
+    // Calcular contribuição faltante
+    const faltaContribuicaoMeses = Math.max(contribuicaoMinimaMeses - totalContribMeses, 0);
     const faltaContribAnos = Math.floor(faltaContribuicaoMeses / 12);
     const faltaContribMesesRestantes = faltaContribuicaoMeses % 12;
 
-    const textoTempoFalta = faltaContribuicaoMeses === 0
-      ? "Você já completou o tempo mínimo de contribuição."
-      : `${faltaContribAnos} anos e ${faltaContribMesesRestantes} meses`;
+    const textoContribuicaoFaltante =
+      faltaContribuicaoMeses === 0
+        ? "Você já completou o tempo mínimo de contribuição."
+        : `${faltaContribAnos} anos e ${faltaContribMesesRestantes} mes${faltaContribMesesRestantes === 1 ? "" : "es"}`;
 
     setResAposent({
-      necessario: `${idadeMinima} anos de idade e ${contribuicaoMinimaMeses / 12} anos de contribuição`,
-      falta: textoTempoFalta,
+      idadeNecessaria: `${idadeMinima} anos`,
+      idadeFaltante: textoIdadeFaltante,
+      contribuicaoNecessaria: `${contribuicaoMinimaMeses / 12} anos`,
+      contribuicaoFaltante: textoContribuicaoFaltante,
     });
   };
 
@@ -142,7 +171,7 @@ const Calculadora: React.FC = () => {
 
       <button
         onClick={calcularAposentadoria}
-        className={` text-white font-bold py-2 rounded-full mt-6 w-full hover:transition-colors ${
+        className={`bg-[#27413C] text-white font-bold py-2 rounded-full mt-2 w-full hover:transition-colors ${
           isDarkMode ? "hover:bg-[#00FF51] border" : "hover:bg-green-600"
         }`}
       >
@@ -150,24 +179,48 @@ const Calculadora: React.FC = () => {
       </button>
 
       <div
-        className={`mt-6 border-t pt-4 flex flex-col sm:flex-row justify-around text-center text-xs sm:text-sm font-semibold ${
+        className={`border-t pt-4 grid grid-cols-2 gap-4 text-center text-xs sm:text-sm font-semibold ${
           isDarkMode ? "border-[#EDFDFD] text-[#D6EFCD]" : "border-gray-700 text-gray-700"
         }`}
       >
-        <div className="mb-4 sm:mb-0">
-          <p>Tempo necessário</p>
+        <div className="border rounded-md p-2">
+          <p>Idade necessária</p>
           <p
-            className={`text-lg ${resAposent ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"}`}
+            className={`text-lg ${
+              resAposent ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
+            }`}
           >
-            {resAposent?.necessario ?? "—"}
+            {resAposent?.idadeNecessaria ?? "—"}
           </p>
         </div>
-        <div>
-          <p>Tempo ainda preciso</p>
+        <div className="border rounded-md p-2">
+          <p>Idade faltante</p>
           <p
-            className={`text-lg ${resAposent ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"}`}
+            className={`text-lg ${
+              resAposent ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
+            }`}
           >
-            {resAposent?.falta ?? "—"}
+            {resAposent?.idadeFaltante ?? "—"}
+          </p>
+        </div>
+        <div className="border rounded-md p-2">
+          <p>Contribuição necessária</p>
+          <p
+            className={`text-lg ${
+              resAposent ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
+            }`}
+          >
+            {resAposent?.contribuicaoNecessaria ?? "—"}
+          </p>
+        </div>
+        <div className="border rounded-md p-2">
+          <p>Contribuição faltante</p>
+          <p
+            className={`text-lg ${
+              resAposent ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
+            }`}
+          >
+            {resAposent?.contribuicaoFaltante ?? "—"}
           </p>
         </div>
       </div>
@@ -177,7 +230,7 @@ const Calculadora: React.FC = () => {
   return (
     <section
       className={`min-h-screen flex flex-col items-center justify-start -mt-4 px-4 sm:px-0 ${
-        isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] "
+        isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5]"
       }`}
     >
       <h2
@@ -190,15 +243,15 @@ const Calculadora: React.FC = () => {
       </h2>
 
       <motion.div
-        className={`p-6 sm:p-10 rounded-xl shadow-2xl w-full max-w-sm sm:max-w-[450px] border relative ${
+        className={`p-3 sm:p-7 rounded-xl shadow-2xl w-full max-w-sm sm:max-w-[450px] border relative ${
           isDarkMode ? "bg-[#27413cfe] border-[#EDFDFD]" : "bg-white border-gray-300"
         }`}
         animate={{ rotateY: modo === "juros" ? 0 : 180 }}
         transition={{ duration: 0.6, ease: "easeInOut" }}
         style={{ transformStyle: "preserve-3d" }}
       >
-        <div className="flex justify-center mb-6 text-sm sm:text-base">
-          <button
+        <div className="flex justify-center mb-4 text-sm sm:text-base">
+          <motion.button
             onClick={() => setModo("juros")}
             className={`font-bold mr-2 ${
               modo === "juros"
@@ -209,15 +262,21 @@ const Calculadora: React.FC = () => {
                 ? "text-[#D6EFCD]"
                 : "text-black"
             } transition-colors duration-300`}
+            animate={{ rotateY: modo === "juros" ? 0 : -180 }}
+            transition={{ duration: 0.6, ease: "easeInOut" }}
+            style={{ transformStyle: "preserve-3d", backfaceVisibility: "visible" }}
           >
             Juros compostos
-          </button>
-          <span
+          </motion.button>
+          <motion.span
             className={`text-2xl ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-400"}`}
+            animate={{ rotateY: modo === "juros" ? 0 : -180 }}
+            transition={{ duration: 0.6, ease: "easeInOut" }}
+            style={{ transformStyle: "preserve-3d", backfaceVisibility: "visible" }}
           >
             /
-          </span>
-          <button
+          </motion.span>
+          <motion.button
             onClick={() => setModo("aposentadoria")}
             className={`font-bold ml-2 ${
               modo === "aposentadoria"
@@ -228,9 +287,12 @@ const Calculadora: React.FC = () => {
                 ? "text-[#D6EFCD]"
                 : "text-black"
             } transition-colors duration-300`}
+            animate={{ rotateY: modo === "juros" ? 0 : -180 }}
+            transition={{ duration: 0.6, ease: "easeInOut" }}
+            style={{ transformStyle: "preserve-3d", backfaceVisibility: "visible" }}
           >
             Aposentadoria
-          </button>
+          </motion.button>
         </div>
 
         <AnimatePresence mode="wait">
@@ -287,7 +349,7 @@ const Calculadora: React.FC = () => {
                     isDarkMode
                       ? "border-[#EDFDFD] bg-[#27413C] text-white"
                       : "border-gray-600 bg-white text-black"
-                    } focus:border-[#10BC00]`}
+                  } focus:border-[#10BC00]`}
                 />
                 <select
                   className={`border rounded-md p-2 w-full sm:w-auto focus:outline-none ${
@@ -304,18 +366,18 @@ const Calculadora: React.FC = () => {
               </div>
               <button
                 onClick={calcularJuros}
-                className={`bg-[#27413C] text-white font-bold py-2 rounded-full mt-3 w-full hover:transition-colors ${
+                className={`bg-[#27413C] text-white font-bold py-2 rounded-full mt-1 w-full hover:transition-colors ${
                   isDarkMode ? "hover:bg-[#00FF51] border" : "hover:bg-green-600"
                 }`}
               >
                 CALCULAR
               </button>
               <div
-                className={`mt-1 border-t pt-4 flex flex-col sm:flex-row justify-around text-center text-sm font-semibold ${
+                className={`mt-1 border-t pt-3 flex flex-col sm:flex-row justify-around text-center text-sm font-semibold ${
                   isDarkMode ? "border-[#EDFDFD] text-[#D6EFCD]" : "border-gray-700 text-gray-700"
                 }`}
               >
-                <div className="mb-4 sm:mb-0">
+                <div className="mb-2 sm:mb-0">
                   <p>Valor Final</p>
                   <p
                     className={`text-lg ${
@@ -325,7 +387,7 @@ const Calculadora: React.FC = () => {
                     R$ {resultado.valorFinal ?? "0,00"}
                   </p>
                 </div>
-                <div className="mb-4 sm:mb-0">
+                <div className="mb-2 sm:mb-0">
                   <p>Valor Investido</p>
                   <p
                     className={`text-lg ${
