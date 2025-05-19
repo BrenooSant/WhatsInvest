@@ -45,40 +45,40 @@ const Cardhome: React.FC<CardhomeProps> = ({ isDarkMode }) => {
   return (
     <section
       className={`w-full py-0 ${
-        isDarkMode ? "bg-[#27413C] text-white" : "bg-[#f5f5f5] text-gray-800"
+        isDarkMode ? "bg-[#01221B] text-white " : "bg-[#f5f5f5] text-gray-800"
       }`}
     >
       <div className="max-w-8xl mx-auto px-2">
         <h2
           className={`text-2xl font-semibold mb-8 text-center md:text-left md:pl-35 ${
-            isDarkMode ? "text-[#D6EFCD]" : "text-gray-800"
+            isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"
           }`}
         >
           Empresas recentes
         </h2>
 
         <div className="overflow-hidden group max-w-[1200px] mx-auto">
-          <div className="flex gap-6 animate-carousel group-hover:paused">
+          <div className="flex gap-6 animate-carousel group-hover:paused ">
             {empresas.map((empresa, i) => (
               <div
                 key={i}
                 className={`flex-none w-[250px] h-[310px] flex flex-col justify-between rounded-lg p-8 text-center shadow-md ${
                   isDarkMode
-                    ? "bg-[#42772D] border-[#EDFDFD] text-white"
+                    ? "bg-[#27413c7f] border-[#EDFDFD] text-white border"
                     : "bg-white border border-gray-300 text-black"
                 }`}
               >
                 <div className="flex-grow">
                   <h3
                     className={`text-lg font-semibold leading-snug truncate ${
-                      isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"
+                      isDarkMode ? "text-[#EBEBEB]" : "text-gray-800"
                     }`}
                   >
                     {empresa.nome}
                   </h3>
                   <p
                     className={`mb-4 ${
-                      isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
+                      isDarkMode ? "text-[#999494]" : "text-gray-600"
                     }`}
                   >
                     {empresa.ticker}
@@ -88,7 +88,7 @@ const Cardhome: React.FC<CardhomeProps> = ({ isDarkMode }) => {
                     <div>
                       <p
                         className={`${
-                          isDarkMode ? "text-[#D6EFCD]" : "text-gray-800"
+                          isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"
                         }`}
                       >
                         P/L
@@ -104,7 +104,7 @@ const Cardhome: React.FC<CardhomeProps> = ({ isDarkMode }) => {
                     <div>
                       <p
                         className={`${
-                          isDarkMode ? "text-[#D6EFCD]" : "text-gray-800"
+                          isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"
                         }`}
                       >
                         ROE
@@ -120,7 +120,7 @@ const Cardhome: React.FC<CardhomeProps> = ({ isDarkMode }) => {
                     <div>
                       <p
                         className={`${
-                          isDarkMode ? "text-[#D6EFCD]" : "text-gray-800"
+                          isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"
                         }`}
                       >
                         DY
@@ -136,7 +136,7 @@ const Cardhome: React.FC<CardhomeProps> = ({ isDarkMode }) => {
                     <div>
                       <p
                         className={`${
-                          isDarkMode ? "text-[#D6EFCD]" : "text-gray-800"
+                          isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"
                         }`}
                       >
                         PS
@@ -156,7 +156,7 @@ const Cardhome: React.FC<CardhomeProps> = ({ isDarkMode }) => {
                   onClick={() => navigate(`/empresa/${empresa.ticker}`)}
                   className={`mt-6 text-sm px-3 py-1 rounded-md hover:transition-colors ${
                     isDarkMode
-                      ? "bg-[#00FF51] text-white hover:bg-[#529437]"
+                      ? "bg-[#6ad152] text-white hover:bg-[#529437]"
                       : "bg-green-500 text-white hover:bg-green-600"
                   }`}
                 >

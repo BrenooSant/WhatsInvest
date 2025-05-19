@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useTheme } from "./../ThemeContext"; // Ajuste o caminho conforme a estrutura do projeto
+import { useTheme } from "../ThemeContext";
 
 type Resultado = {
   valorFinal: string | null;
@@ -8,19 +8,18 @@ type Resultado = {
   jurosAcumulado: string | null;
 };
 
-interface CalculadoraProps {
-  isDarkMode: boolean;
-}
-
-const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
+const Calculadora: React.FC = () => {
   const [modo, setModo] = useState<"juros" | "aposentadoria">("juros");
+  const { isDarkMode } = useTheme();
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
+    document.body.classList.toggle("dark-mode", isDarkMode);
     return () => {
       document.body.style.overflow = "";
+      document.body.classList.remove("dark-mode");
     };
-  }, []);
+  }, [isDarkMode]);
 
   const [valInicial, setValInicial] = useState("");
   const [aporte, setAporte] = useState("");
@@ -94,7 +93,7 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
         value={genero}
         onChange={(e) => setGenero(e.target.value)}
         className={`border rounded-md p-2 w-full focus:outline-none ${
-          isDarkMode ? "border-[#EDFDFD] bg-[#42772D] text-white" : "border-gray-600 bg-white text-black"
+          isDarkMode ? "border-[#EDFDFD] bg-[#27413C] text-white" : "border-gray-600 bg-white text-black"
         } focus:border-[#10BC00]`}
       >
         <option value="">Gênero</option>
@@ -107,14 +106,14 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
         value={dataNasc}
         onChange={(e) => setDataNasc(e.target.value)}
         className={`border rounded-md p-2 w-full focus:outline-none ${
-          isDarkMode ? "border-[#EDFDFD] bg-[#42772D] text-white" : "border-gray-600 bg-white text-black"
+          isDarkMode ? "border-[#EDFDFD] bg-[#27413C] text-white" : "border-gray-600 bg-white text-black"
         } focus:border-[#10BC00]`}
       />
 
       <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
         <p
           className={`font-medium text-sm border rounded-md p-2 w-full sm:w-60 text-center sm:text-left ${
-            isDarkMode ? "border-[#EDFDFD] bg-[#42772D] text-[#D6EFCD]" : "border-gray-600 bg-white text-black"
+            isDarkMode ? "border-[#EDFDFD] bg-[#27413C] text-[#D6EFCD]" : "border-gray-600 bg-white text-black"
           }`}
         >
           Tempo de contribuição
@@ -125,7 +124,7 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
             value={anosContrib}
             onChange={(e) => setAnosContrib(e.target.value)}
             className={`w-1/2 sm:w-20 border rounded-md p-2 focus:outline-none ${
-              isDarkMode ? "border-[#EDFDFD] bg-[#42772D] text-white" : "border-gray-600 bg-white text-black"
+              isDarkMode ? "border-[#EDFDFD] bg-[#27413C] text-white" : "border-gray-600 bg-white text-black"
             } focus:border-[#10BC00]`}
             placeholder="Anos"
           />
@@ -134,7 +133,7 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
             value={mesesContrib}
             onChange={(e) => setMesesContrib(e.target.value)}
             className={`w-1/2 sm:w-20 border rounded-md p-2 focus:outline-none ${
-              isDarkMode ? "border-[#EDFDFD] bg-[#42772D] text-white" : "border-gray-600 bg-white text-black"
+              isDarkMode ? "border-[#EDFDFD] bg-[#27413C] text-white" : "border-gray-600 bg-white text-black"
             } focus:border-[#10BC00]`}
             placeholder="Meses"
           />
@@ -143,8 +142,8 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
 
       <button
         onClick={calcularAposentadoria}
-        className={`bg-black text-white font-bold py-2 rounded-full mt-6 w-full hover:transition-colors ${
-          isDarkMode ? "hover:bg-[#00FF51]" : "hover:bg-green-600"
+        className={` text-white font-bold py-2 rounded-full mt-6 w-full hover:transition-colors ${
+          isDarkMode ? "hover:bg-[#00FF51] border" : "hover:bg-green-600"
         }`}
       >
         CALCULAR
@@ -177,8 +176,8 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
 
   return (
     <section
-      className={`bg-[#f5f5f5] min-h-screen flex flex-col items-center justify-start -mt-4 px-4 sm:px-0 ${
-        isDarkMode ? "text-white" : "text-gray-800"
+      className={`min-h-screen flex flex-col items-center justify-start -mt-4 px-4 sm:px-0 ${
+        isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] "
       }`}
     >
       <h2
@@ -187,24 +186,17 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
         }`}
       >
         Planeje seu futuro financeiro <br />
-        <span
-          className={`${
-            isDarkMode ? "text-[#00FF51]" : "text-green-600"
-          }`}
-        >
-          com inteligência.
-        </span>
+        <span className={isDarkMode ? "text-[#1af961]" : "text-green-600"}>com inteligência.</span>
       </h2>
 
       <motion.div
-        className={`bg-white p-6 sm:p-10 rounded-xl shadow-2xl w-full max-w-sm sm:max-w-[450px] border relative ${
-          isDarkMode ? "bg-[#42772D] border-[#EDFDFD]" : "bg-white border-gray-300"
+        className={`p-6 sm:p-10 rounded-xl shadow-2xl w-full max-w-sm sm:max-w-[450px] border relative ${
+          isDarkMode ? "bg-[#27413cfe] border-[#EDFDFD]" : "bg-white border-gray-300"
         }`}
         animate={{ rotateY: modo === "juros" ? 0 : 180 }}
         transition={{ duration: 0.6, ease: "easeInOut" }}
         style={{ transformStyle: "preserve-3d" }}
       >
-        {/* Botões dentro do card */}
         <div className="flex justify-center mb-6 text-sm sm:text-base">
           <button
             onClick={() => setModo("juros")}
@@ -221,9 +213,7 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
             Juros compostos
           </button>
           <span
-            className={`text-2xl ${
-              isDarkMode ? "text-[#D6EFCD]" : "text-gray-400"
-            }`}
+            className={`text-2xl ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-400"}`}
           >
             /
           </span>
@@ -261,7 +251,7 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
                 onChange={(e) => setValInicial(e.target.value)}
                 className={`border rounded-md p-2 w-full focus:outline-none ${
                   isDarkMode
-                    ? "border-[#EDFDFD] bg-[#42772D] text-white"
+                    ? "border-[#EDFDFD] bg-[#27413c] text-[#ffffff]"
                     : "border-gray-600 bg-white text-black"
                 } focus:border-[#10BC00]`}
               />
@@ -272,7 +262,7 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
                 onChange={(e) => setAporte(e.target.value)}
                 className={`border rounded-md p-2 w-full focus:outline-none ${
                   isDarkMode
-                    ? "border-[#EDFDFD] bg-[#42772D] text-white"
+                    ? "border-[#EDFDFD] bg-[#27413C] text-white"
                     : "border-gray-600 bg-white text-black"
                 } focus:border-[#10BC00]`}
               />
@@ -283,7 +273,7 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
                 onChange={(e) => setTaxa(e.target.value)}
                 className={`border rounded-md p-2 w-full focus:outline-none ${
                   isDarkMode
-                    ? "border-[#EDFDFD] bg-[#42772D] text-white"
+                    ? "border-[#EDFDFD] bg-[#27413C] text-white"
                     : "border-gray-600 bg-white text-black"
                 } focus:border-[#10BC00]`}
               />
@@ -295,14 +285,14 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
                   onChange={(e) => setTempo(e.target.value)}
                   className={`border rounded-md p-2 w-full focus:outline-none ${
                     isDarkMode
-                      ? "border-[#EDFDFD] bg-[#42772D] text-white"
+                      ? "border-[#EDFDFD] bg-[#27413C] text-white"
                       : "border-gray-600 bg-white text-black"
                     } focus:border-[#10BC00]`}
                 />
                 <select
                   className={`border rounded-md p-2 w-full sm:w-auto focus:outline-none ${
                     isDarkMode
-                      ? "border-[#EDFDFD] bg-[#42772D] text-white"
+                      ? "border-[#EDFDFD] bg-[#27413C] text-white"
                       : "border-gray-600 bg-white text-black"
                   } focus:border-[#10BC00]`}
                   value={periodo}
@@ -314,8 +304,8 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
               </div>
               <button
                 onClick={calcularJuros}
-                className={`bg-black text-white font-bold py-2 rounded-full mt-3 w-full hover:transition-colors ${
-                  isDarkMode ? "hover:bg-[#00FF51]" : "hover:bg-green-600"
+                className={`bg-[#27413C] text-white font-bold py-2 rounded-full mt-3 w-full hover:transition-colors ${
+                  isDarkMode ? "hover:bg-[#00FF51] border" : "hover:bg-green-600"
                 }`}
               >
                 CALCULAR
@@ -376,10 +366,9 @@ const Calculadora: React.FC<CalculadoraProps> = ({ isDarkMode }) => {
   );
 };
 
-// Wrapper para passar isDarkMode via ThemeContext
 const CalculadoraWithTheme: React.FC = () => {
   const { isDarkMode } = useTheme();
-  return <Calculadora isDarkMode={isDarkMode} />;
+  return <Calculadora />;
 };
 
 export default Calculadora;
