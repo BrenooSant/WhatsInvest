@@ -54,11 +54,33 @@ export default function EmpresaLista() {
     handleBusca(e.target.value);
   };
 
+  const getColorClass = (valor: number | string | null, isPercent = false) => {
+    if (valor === null || valor === 'N/A') return isDarkMode ;
+    const numero = typeof valor === 'number' ? valor : parseFloat(valor.replace(',', '.')) || 0;
+
+    // Critérios para definir cor
+    if (isPercent) {
+      // DY e ROE (percentuais)
+      return numero > 0 ? 'text-[#00FF51]' : 'text-[#fc1717]';
+    } else {
+      // P/L e P/S (valores absolutos)
+      return numero > 0 && numero < 50 ? 'text-[#00FF51]' : 'text-[#fc1717]'; // Exemplo: P/L e P/S < 50 são considerados positivos
+    }
+  };
+
   if (carregando) return (
     <p className={`text-center mt-8 ${isDarkMode ? "text-white" : "text-black"}`}>
       Carregando dados...
     </p>
   );
+
+  const formatValor = (valor: number | string | null, isPercent = false) => {
+    if (valor === null || valor === 'N/A') return 'N/A';
+    const numero = typeof valor === 'number' ? valor : parseFloat(valor.replace(',', '.')) || 0;
+    return isPercent
+      ? `${numero.toFixed(2).replace('.', ',')}%`
+      : numero.toFixed(2).replace('.', ',');
+  };
 
   return (
     <div className={`min-h-screen pt-0 ${isDarkMode ? "bg-[#01221B]" : "bg-[#f5f5f5]"}`}>
@@ -71,16 +93,16 @@ export default function EmpresaLista() {
             onChange={handleInputChange}
             className={`w-full max-w-5xl px-4 py-2 border rounded-full focus:outline-none ${
               isDarkMode
-                ? "bg-[#27413c7f] border-[#EDFDFD] text-white focus:border-[#10BC00]"
-                : "border-gray-400 bg-white text-black focus:border-green-500"
+                ? "bg-[#27413c7f] border-[#EDFDFD] text-white "
+                : "border-gray-400 bg-white text-black "
             }`}
           />
           <button
             onClick={() => handleBusca(busca)}
             className={`ml-3 px-6 py-2 text-white rounded-full transition ${
               isDarkMode
-                ? "bg-[#00FF51] hover:bg-[#10BC00]"
-                : "bg-green-500 hover:bg-green-600"
+                ? "bg-[#00FF51]"
+                : "bg-green-500"
             }`}
           >
             BUSCAR
@@ -89,7 +111,7 @@ export default function EmpresaLista() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-0 gap-y-6 justify-center place-items-center">
           {empresasFiltradas.map((empresa) => {
-            const precoColor = empresa.variacao >= 0 ? 'text-green-700' : 'text-red-500';
+            const precoColor = empresa.variacao >= 0 ? 'text-[#48fd07]' : 'text-[#fc1717]';
             const chevronIcon =
               empresa.variacao >= 0 ? (
                 <ChevronUp size={20} className={precoColor} />
@@ -97,21 +119,13 @@ export default function EmpresaLista() {
                 <ChevronDown size={20} className={precoColor} />
               );
 
-            const formatValor = (valor: number | string | null, isPercent = false) => {
-              if (valor === null || valor === 'N/A') return 'N/A';
-              const numero = typeof valor === 'number' ? valor : parseFloat(valor);
-              return isPercent
-                ? `${numero.toFixed(2).replace('.', ',')}%`
-                : numero.toFixed(2).replace('.', ',');
-            };
-
             return (
               <div
                 key={empresa.ticker}
                 onClick={() => navigate(`/empresa/${empresa.ticker}`)}
                 className={`cursor-pointer border rounded-2xl p-6 shadow-sm w-full max-w-[500px] h-[200px] hover:shadow-md transition ${
                   isDarkMode
-                    ? "border-[#EDFDFD] bg-[#2f2891] text-white"
+                    ? "border-[#EDFDFD] bg-gradient-to-tl from-[#26a48b7f] to-[#27413cbd] text-white"
                     : "border-gray-400 bg-white text-black"
                 }`}
               >
@@ -143,25 +157,33 @@ export default function EmpresaLista() {
                     <p className={`font-semibold ${
                       isDarkMode ? "text-[#D6EFCD]" : "text-gray-800"
                     }`}>P/L</p>
-                    <p className="text-green-700">{formatValor(empresa.pl)}</p>
+                    <p className={`font-semibold ${getColorClass(empresa.pl)}`}>
+                      {formatValor(empresa.pl)}
+                    </p>
                   </div>
                   <div>
                     <p className={`font-semibold ${
                       isDarkMode ? "text-[#D6EFCD]" : "text-gray-800"
                     }`}>ROE</p>
-                    <p className="text-green-700">{formatValor(empresa.roe, true)}</p>
+                    <p className={`font-semibold ${getColorClass(empresa.roe, true)}`}>
+                      {formatValor(empresa.roe, true)}
+                    </p>
                   </div>
                   <div>
                     <p className={`font-semibold ${
                       isDarkMode ? "text-[#D6EFCD]" : "text-gray-800"
                     }`}>DY</p>
-                    <p className="text-green-700">{formatValor(empresa.dy, true)}</p>
+                    <p className={`font-semibold ${getColorClass(empresa.dy, true)}`}>
+                      {formatValor(empresa.dy, true)}
+                    </p>
                   </div>
                   <div>
                     <p className={`font-semibold ${
                       isDarkMode ? "text-[#D6EFCD]" : "text-gray-800"
-                    }`}>PS</p>
-                    <p className="text-green-700">{formatValor(empresa.ps)}</p>
+                    }`}>P/S</p>
+                    <p className={`font-semibold ${getColorClass(empresa.ps)}`}>
+                      {formatValor(empresa.ps)}
+                    </p>
                   </div>
                 </div>
               </div>

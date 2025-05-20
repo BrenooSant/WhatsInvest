@@ -74,12 +74,12 @@ const EmpresaDetalhesPage = () => {
   ];
 
   return (
-    <div className={`p-6 space-y-6 flex flex-col items-center min-h-screen ${isDarkMode ? "bg-[#1a1a1a]" : "bg-[#f5f5f5]"}`}>
+    <div className={`p-6 space-y-3 flex flex-col items-center min-h-screen ${isDarkMode ? "bg-[#01221B]" : "bg-[#f5f5f5]"}`}>
       {/* Botão Voltar */}
       <div className="w-full max-w-6xl">
         <button
           onClick={() => navigate(-1)}
-          className={`mb-6 px-4 py-2 rounded ${
+          className={`px-4 py-2 rounded ${
             isDarkMode
               ? "bg-[#00FF51] hover:bg-[#10BC00] text-white"
               : "bg-green-500 hover:bg-green-600 text-white"
@@ -91,9 +91,9 @@ const EmpresaDetalhesPage = () => {
 
       {/* Cabeçalho da empresa com indicadores */}
       <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl flex flex-col space-y-6 ${
-        isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
+        isDarkMode ? "bg-[#e7e4e4] text-white" : "bg-white text-black"
       }`}>
-        <div className="flex flex-col md:flex-row justify-between items-center mb-15">
+        <div className="flex flex-col md:flex-row justify-between items-center mb-18">
           <div className="flex items-center space-x-4">
             {empresa.logoUrl ? (
               <img src={empresa.logoUrl} alt="Logo" className="w-20 h-20 rounded-lg object-contain" />
@@ -103,8 +103,8 @@ const EmpresaDetalhesPage = () => {
               }`}>Logo</div>
             )}
             <div>
-              <h2 className={`text-lg font-semibold ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}>{empresa.nome}</h2>
-              <p className={`text-gray-500 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-500"}`}>{empresa.ticker}</p>
+              <h2 className={`text-lg font-semibold ${isDarkMode ? "text-[#000000]" : "text-black"}`}>{empresa.nome}</h2>
+              <p className={` ${isDarkMode ? "text-[#5b5959]" : "text-gray-500"}`}>{empresa.ticker}</p>
             </div>
           </div>
           <div className="text-right">
@@ -126,7 +126,7 @@ const EmpresaDetalhesPage = () => {
             { nome: "P/S", valor: empresa.ps, unit: "" },
           ].map(({ nome, valor, unit }) => (
             <div key={nome} className="flex flex-col items-center">
-              <p className={`uppercase text-lg mb-1 ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}>{nome}</p>
+              <p className={`uppercase text-lg mb-1 ${isDarkMode ? "text-[#323131]" : "text-black"}`}>{nome}</p>
               <div className={`bg-white border rounded-lg shadow-sm p-4 w-full text-center ${
                 isDarkMode ? "border-[#EDFDFD] bg-[#42772D] text-white" : "border-gray-300 bg-white text-black"
               }`}>
@@ -142,11 +142,11 @@ const EmpresaDetalhesPage = () => {
 
       {/* Rentabilidade */}
       <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
-        isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
+        isDarkMode ? "bg-[#e7e4e4] text-[#323131]" : "bg-white text-black"
       }`}>
-        <h3 className={`text-lg font-semibold mb-8 ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}>Rentabilidade {empresa.nome}</h3>
+        <h3 className={`text-lg font-semibold mb-8 ${isDarkMode ? "text-[#0a0a0a]" : "text-black"}`}>Rentabilidade {empresa.nome}</h3>
         <div className={`flex justify-between text-sm border-b ${
-          isDarkMode ? "text-[#D6EFCD] border-[#EDFDFD]" : "text-gray-700 border-gray-500"
+          isDarkMode ? "text-[#323131] border-[#1d2020]" : "text-gray-700 border-gray-500"
         }`}>
           {["1 ano ","|", "9 meses","|", "6 meses","|", "3 meses","|", "1 mês","|", "Hoje"].map((periodo) => (
             <span key={periodo}>{periodo}</span>
@@ -156,16 +156,16 @@ const EmpresaDetalhesPage = () => {
 
       {/* Resultados Financeiros */}
       <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${
-        isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
+        isDarkMode ? "bg-[#e7e4e4] text-[#323131]" : "bg-white text-black"
       }`}>
-        <h3 className={`text-lg font-semibold mb-6 ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}>Resultados Financeiros</h3>
+        <h3 className={`text-lg font-semibold mb-6 ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Resultados Financeiros</h3>
         <div className="flex flex-col md:flex-row gap-6">
           {/* Tabela à esquerda */}
           <div className="w-full md:w-1/2 overflow-x-auto mt-6">
             <table className="w-full border-collapse text-center">
               <thead>
                 <tr className={`min-h-16 ${isDarkMode ? "bg-[#2a2a2a]" : "bg-gray-100"}`}>
-                  <th className={`p-4 border-b ${isDarkMode ? "bg-[#42772D] border-[#EDFDFD] text-white" : "bg-[#ffffff] border-b-gray-300 text-black"} text-sm font-semibold`}></th>
+                  <th className={`p-4 border-b ${isDarkMode ? "bg-[none] border-[#EDFDFD] text-white" : "bg-[#ffffff] border-b-gray-300 text-black"} text-sm font-semibold`}></th>
                   <th className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} text-sm font-semibold`}>2018</th>
                   <th className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} text-sm font-semibold`}>2020</th>
                   <th className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} text-sm font-semibold`}>2021</th>
@@ -189,7 +189,7 @@ const EmpresaDetalhesPage = () => {
           {/* Gráfico à direita */}
           <div className="w-full md:w-1/2">
             <ComposedChart width={500} height={350} data={chartData} className="mx-auto">
-              <CartesianGrid stroke={isDarkMode ? "#444" : "#e5e7eb"} strokeDasharray="3 3" />
+              <CartesianGrid stroke={isDarkMode ? "#344" : "#e5e7eb"} strokeDasharray="3 3" />
               <XAxis dataKey="ano" stroke={isDarkMode ? "#D6EFCD" : "#000000"} />
               <YAxis domain={[0, 120]} stroke={isDarkMode ? "#D6EFCD" : "#000000"} />
               <Tooltip contentStyle={{ backgroundColor: isDarkMode ? "#2a2a2a" : "#fff", color: isDarkMode ? "#D6EFCD" : "#000" }} />
@@ -202,13 +202,15 @@ const EmpresaDetalhesPage = () => {
       </div>
 
       {/* Resumo Executivo */}
-      <div className="w-full max-w-6xl">
-        <h3 className={`text-lg font-semibold mb-4 ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}>Resumo Executivo {empresa.nome}</h3>
+      <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
+        isDarkMode ? "bg-[#e7e4e4] text-[#323131]" : "bg-white text-black"
+      }`}>
+        <h3 className={`text-lg font-semibold mb-4 ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Resumo Executivo {empresa.nome}</h3>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className={`bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40 ${
             isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
           }`}>
-            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}>Conclusão</p>
+            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Conclusão</p>
             <p className={`text-gray-600 text-sm flex-1 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>
               Análise detalhada da empresa baseada nos dados financeiros disponíveis...
             </p>
@@ -216,25 +218,25 @@ const EmpresaDetalhesPage = () => {
           <div className={`bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40 ${
             isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
           }`}>
-            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}>Pontos Positivos</p>
+            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Pontos Positivos</p>
             <p className={`text-gray-600 text-sm flex-1 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>Crescimento consistente, boa gestão...</p>
           </div>
           <div className={`bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40 ${
             isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
           }`}>
-            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}>Pontos Negativos</p>
+            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Pontos Negativos</p>
             <p className={`text-gray-600 text-sm flex-1 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>Volatilidade no mercado, dívidas...</p>
           </div>
           <div className={`bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40 ${
             isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
           }`}>
-            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}>Pontos de Atenção</p>
+            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Pontos de Atenção</p>
             <p className={`text-gray-600 text-sm flex-1 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>Riscos regulatórios, competição...</p>
           </div>
           <div className={`bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40 ${
             isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
           }`}>
-            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}>Previsão para 2026</p>
+            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Previsão para 2026</p>
             <p className={`text-gray-600 text-sm flex-1 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>Projeção de crescimento de X%...</p>
           </div>
         </div>
