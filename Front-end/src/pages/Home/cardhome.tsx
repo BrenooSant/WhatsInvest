@@ -1,13 +1,9 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { useTheme } from "../../ThemeContext";
 import "./carousel.css";
-import { useTheme } from "../../ThemeContext"; // Ajuste o caminho conforme a estrutura do projeto
-
-// Defina uma interface para as props
-interface CardhomeProps {
-  isDarkMode: boolean;
-}
 
 interface EmpresaData {
   nome: string;
@@ -20,33 +16,121 @@ interface EmpresaData {
   variacao?: number;
 }
 
-const Cardhome: React.FC<CardhomeProps> = ({ isDarkMode }) => {
+const BRAPI_TOKEN = "TOKEN_FALSO_DE_EXEMPLO";
+
+function calculateDividendYield(dividends: any[], price: number): number {
+  if (!dividends || price === 0) return 0;
+  const oneYearAgo = new Date();
+  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+
+  let totalDividends = 0;
+  for (const dividend of dividends) {
+    if (dividend.paymentDate) {
+      try {
+        const paymentDate = new Date(dividend.paymentDate);
+        if (oneYearAgo <= paymentDate && paymentDate <= new Date()) {
+          totalDividends += dividend.rate;
+        }
+      } catch {
+        continue;
+      }
+    }
+  }
+  return totalDividends > 0 ? (totalDividends / price) * 100 : 0;
+}
+
+const Cardhome: React.FC = () => {
   const [empresas, setEmpresas] = useState<EmpresaData[]>([]);
   const [carregando, setCarregando] = useState(true);
   const navigate = useNavigate();
+  const { isDarkMode } = useTheme();
 
   useEffect(() => {
-    const fetchEmpresas = async () => {
+    async function fetchCompanyData(ticker: string): Promise<EmpresaData | null> {
       try {
-        const res = await axios.get("http://localhost:8000/api/empresas/recentes");
-        setEmpresas(res.data);
+        const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
+        const response = await axios.get(url);
+        const result = response.data.results[0];
+
+        const financial = result.financialData || {};
+        const marketCap = result.marketCap;
+        const totalRevenue = financial.totalRevenue;
+        const ps = marketCap && totalRevenue ? marketCap / totalRevenue : 0;
+
+        const roeRaw = financial.returnOnEquity;
+        const roe = roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : 0;
+
+        const keyStats = result.defaultKeyStatistics || {};
+        const eps = keyStats.trailingEps;
+        const price = financial.currentPrice ?? result.regularMarketPrice ?? 0;
+        const pl = eps && eps !== 0 ? price / eps : 0;
+
+        const dividends = result.dividendsData?.cashDividends || [];
+        const dy = calculateDividendYield(dividends, price);
+
+        return {
+          nome: result.longName || result.shortName || result.symbol,
+          ticker: result.symbol,
+          preco: price,
+          pl,
+          roe,
+          dy,
+          ps,
+          variacao: result.regularMarketChangePercent ?? 0,
+        };
+      } catch (error) {
+        console.error(`[ERRO] ${ticker}:`, error);
+        return null;
+      }
+    }
+
+    async function fetchRecentCompanies() {
+      setCarregando(true);
+      try {
+        const url = `https://brapi.dev/api/quote/list?limit=8&token=${BRAPI_TOKEN}`;
+        const response = await axios.get(url);
+        const tickers = response.data.stocks.map((stock: any) => stock.stock);
+
+        const companyPromises = tickers.map((ticker: string) => fetchCompanyData(ticker));
+        const companies = await Promise.all(companyPromises);
+        const validCompanies = companies.filter((company): company is EmpresaData => company !== null);
+        setEmpresas(validCompanies);
       } catch (error) {
         console.error("Erro ao buscar empresas recentes:", error);
       } finally {
         setCarregando(false);
       }
-    };
+    }
 
-    fetchEmpresas();
+    fetchRecentCompanies();
   }, []);
 
-  if (carregando) return <p>Carregando dados...</p>;
+  const getColorClass = (valor: number | null, isPercent = false) => {
+    if (valor === null) return "";
+    if (isPercent) return valor > 0 ? "text-green-500" : "text-red-600";
+    return valor > 0 && valor < 50 ? "text-green-500" : "text-red-600";
+  };
+
+  const formatValor = (valor: number | null, isPercent = false) => {
+    if (valor === null) return "N/A";
+    return isPercent ? `${valor.toFixed(2).replace(".", ",")}%` : valor.toFixed(2).replace(".", ",");
+  };
+
+  if (carregando) {
+    return (
+      <section
+        className={`w-full py-8 ${isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-gray-800"}`}
+      >
+        <div className="max-w-8xl mx-auto px-2 text-center">
+          <p>Carregando dados...</p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
-      className={`w-full py-0 ${
-        isDarkMode ? "bg-[#01221B] text-white " : "bg-[#f5f5f5] text-gray-800"
-      }`}
+      className={`w-full py-8 ${isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-gray-800"}`}
     >
       <div className="max-w-8xl mx-auto px-2">
         <h2
@@ -58,123 +142,107 @@ const Cardhome: React.FC<CardhomeProps> = ({ isDarkMode }) => {
         </h2>
 
         <div className="overflow-hidden group max-w-[1200px] mx-auto">
-          <div className="flex gap-6 animate-carousel group-hover:paused ">
-            {empresas.map((empresa, i) => (
-              <div
-                key={i}
-                className={`flex-none w-[250px] h-[310px] flex flex-col justify-between rounded-lg p-8 text-center shadow-md ${
-                  isDarkMode
-                    ? "bg-[#27413c7f] border-[#EDFDFD] text-white border"
-                    : "bg-white border border-gray-300 text-black"
-                }`}
-              >
-                <div className="flex-grow">
-                  <h3
-                    className={`text-lg font-semibold leading-snug truncate ${
-                      isDarkMode ? "text-[#EBEBEB]" : "text-gray-800"
-                    }`}
-                  >
-                    {empresa.nome}
-                  </h3>
-                  <p
-                    className={`mb-4 ${
-                      isDarkMode ? "text-[#999494]" : "text-gray-600"
-                    }`}
-                  >
-                    {empresa.ticker}
-                  </p>
+          <div className="flex gap-6 animate-carousel group-hover:paused">
+            {empresas.map((empresa, i) => {
+              const precoColor = empresa.variacao && empresa.variacao >= 0 ? "text-green-600" : "text-red-600";
+              const chevronIcon =
+                empresa.variacao && empresa.variacao >= 0 ? (
+                  <ChevronUp size={20} className={precoColor} />
+                ) : (
+                  <ChevronDown size={20} className={precoColor} />
+                );
 
-                  <div className="grid grid-cols-2 text-sm gap-y-4">
-                    <div>
-                      <p
-                        className={`${
-                          isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"
-                        }`}
-                      >
-                        P/L
-                      </p>
-                      <p
-                        className={`font-semibold ${
-                          isDarkMode ? "text-[#00FF51]" : "text-green-500"
-                        }`}
-                      >
-                        {empresa.pl.toFixed(2)}
-                      </p>
-                    </div>
-                    <div>
-                      <p
-                        className={`${
-                          isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"
-                        }`}
-                      >
-                        ROE
-                      </p>
-                      <p
-                        className={`font-semibold ${
-                          isDarkMode ? "text-[#00FF51]" : "text-green-500"
-                        }`}
-                      >
-                        {empresa.roe.toFixed(2)}%
-                      </p>
-                    </div>
-                    <div>
-                      <p
-                        className={`${
-                          isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"
-                        }`}
-                      >
-                        DY
-                      </p>
-                      <p
-                        className={`font-semibold ${
-                          isDarkMode ? "text-[#00FF51]" : "text-green-500"
-                        }`}
-                      >
-                        {empresa.dy.toFixed(2)}%
-                      </p>
-                    </div>
-                    <div>
-                      <p
-                        className={`${
-                          isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"
-                        }`}
-                      >
-                        PS
-                      </p>
-                      <p
-                        className={`font-semibold ${
-                          isDarkMode ? "text-[#00FF51]" : "text-green-500"
-                        }`}
-                      >
-                        {empresa.ps.toFixed(2)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => navigate(`/empresa/${empresa.ticker}`)}
-                  className={`mt-6 text-sm px-3 py-1 rounded-md hover:transition-colors ${
+              return (
+                <div
+                  key={i}
+                  className={`flex-none w-[250px] h-[300px] flex flex-col justify-between rounded-lg p-6 text-center shadow-md ${
                     isDarkMode
-                      ? "bg-[#6ad152] text-white hover:bg-[#529437]"
-                      : "bg-green-500 text-white hover:bg-green-600"
+                      ? "bg-[#27413c7f] border-[#EDFDFD] text-white border"
+                      : "bg-white border border-gray-300 text-black"
                   }`}
                 >
-                  Ver detalhes
-                </button>
-              </div>
-            ))}
+                  <div className="flex-grow">
+                    <div className="max-w-[80%] mx-auto">
+                      <h3
+                        className={`text-lg font-semibold leading-snug truncate ${
+                          isDarkMode ? "text-[#EBEBEB]" : "text-gray-800"
+                        }`}
+                        title={empresa.nome}
+                      >
+                        {empresa.nome}
+                      </h3>
+                      <p
+                        className={`mb-4 ${isDarkMode ? "text-[#999494]" : "text-gray-600"}`}
+                      >
+                        {empresa.ticker}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-center gap-1 mb-4">
+                      <span className={`text-lg font-semibold ${precoColor}`}>
+                        {empresa.preco.toFixed(2).replace(".", ",")}
+                      </span>
+                      {chevronIcon}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <p
+                          className={`font-bold ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}
+                        >
+                          P/L
+                        </p>
+                        <p className={getColorClass(empresa.pl)}>{formatValor(empresa.pl)}</p>
+                      </div>
+                      <div>
+                        <p
+                          className={`font-bold ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}
+                        >
+                          ROE
+                        </p>
+                        <p className={getColorClass(empresa.roe, true)}>
+                          {formatValor(empresa.roe, true)}
+                        </p>
+                      </div>
+                      <div>
+                        <p
+                          className={`font-bold ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}
+                        >
+                          DY
+                        </p>
+                        <p className={getColorClass(empresa.dy, true)}>
+                          {formatValor(empresa.dy, true)}
+                        </p>
+                      </div>
+                      <div>
+                        <p
+                          className={`font-bold ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}
+                        >
+                          P/VP
+                        </p>
+                        <p className={getColorClass(empresa.ps)}>{formatValor(empresa.ps)}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => navigate(`/empresa/${empresa.ticker}`)}
+                    className={`mt-4 text-sm px-3 py-1 rounded-md hover:transition-colors ${
+                      isDarkMode
+                        ? "bg-[#6ad152] text-white hover:bg-[#529437]"
+                        : "bg-green-500 text-white hover:bg-green-600"
+                    }`}
+                  >
+                    Ver detalhes
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
     </section>
   );
-};
-
-// Wrapper para passar isDarkMode via ThemeContext
-const CardhomeWithTheme: React.FC = () => {
-  const { isDarkMode } = useTheme();
-  return <Cardhome isDarkMode={isDarkMode} />;
 };
 
 export default Cardhome;
