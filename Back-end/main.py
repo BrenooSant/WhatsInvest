@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from services import brapi
+from services import xml_scraper
 from services import recents
 
 
@@ -25,10 +26,10 @@ async def empresas_recentes():
     return await recents.get_recent_companies()
 
 @app.get("/api/companies")
-async def get_companies(limit: int = 15):
-    return await brapi.get_companies(limit)
+async def get_companies():
+    return await brapi.get_companies()
 
-# ➕ Adicione esta rota abaixo:
+
 @app.get("/api/company/{ticker}")
 async def get_company(ticker: str):
     try:
