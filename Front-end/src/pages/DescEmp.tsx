@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
-import { useTheme } from "../ThemeContext"; // Importando o ThemeContext
+import { useTheme } from "../ThemeContext";
 
 interface EmpresaData {
   nome: string;
@@ -17,33 +17,118 @@ interface EmpresaData {
   logoUrl?: string;
 }
 
-const EmpresaDetalhesPage = () => {
+interface FinancialData {
+  Ano: string;
+  Receita_Liquida: string;
+  Lucro_Liquido: string;
+  ROE: number;
+}
+
+const BRAPI_TOKEN = "nRWJbH5Bp5SGETJjtpSrNi";
+const BACKEND_URL = "http://127.0.0.1:8000";
+
+function calculateDividendYield(dividends: any[], price: number): number {
+  if (!dividends || price === 0) return 0;
+  const oneYearAgo = new Date();
+  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+
+  let totalDividends = 0;
+  for (const dividend of dividends) {
+    if (dividend.paymentDate) {
+      try {
+        const paymentDate = new Date(dividend.paymentDate);
+        if (oneYearAgo <= paymentDate && paymentDate <= new Date()) {
+          totalDividends += dividend.rate;
+        }
+      } catch {
+        continue;
+      }
+    }
+  }
+  return totalDividends > 0 ? (totalDividends / price) * 100 : 0;
+}
+
+const EmpresaDetalhesPage: React.FC = () => {
   const { ticker } = useParams<{ ticker: string }>();
   const navigate = useNavigate();
-  const { isDarkMode } = useTheme(); // Usando o ThemeContext
-
+  const { isDarkMode } = useTheme();
   const [empresa, setEmpresa] = useState<EmpresaData | null>(null);
+  const [financialData, setFinancialData] = useState<FinancialData[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const [errorDetails, setErrorDetails] = useState<string | null>(null);
+  const [backendAvailable, setBackendAvailable] = useState(true);
+
+  useEffect(() => {
+    const checkBackend = async () => {
+      try {
+        await axios.get(`${BACKEND_URL}/health`, { timeout: 3000 });
+        setBackendAvailable(true);
+      } catch {
+        setBackendAvailable(false);
+      }
+    };
+    
+    checkBackend();
+  }, []);
 
   useEffect(() => {
     const fetchEmpresa = async () => {
+      if (!ticker) {
+        setEmpresa(null);
+        setCarregando(false);
+        setErrorDetails("Nenhum ticker fornecido na URL");
+        return;
+      }
+      
+      setCarregando(true);
+      setErrorDetails(null);
+      
       try {
-        const response = await axios.get(`http://localhost:8000/api/company/${ticker}`);
-        const data = response.data;
+        const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,dividends&token=${BRAPI_TOKEN}`;
+        const response = await axios.get(url, { timeout: 15000 });
+        
+        if (!response.data?.results?.[0]) {
+          throw new Error("Ticker não encontrado na API");
+        }
+        
+        const result = response.data.results[0];
+        const financial = result.financialData || {};
+        const price = financial.currentPrice ?? result.regularMarketPrice ?? 0;
+        
         const empresaData: EmpresaData = {
-          nome: data.nome,
-          ticker: data.ticker,
-          preco: data.preco,
-          variacao: data.variacao,
-          roe: data.roe,
-          dy: data.dy,
-          pl: data.pl,
-          ps: data.ps,
-          logoUrl: data.logoUrl || undefined,
+          nome: result.longName || result.shortName || result.symbol || "Nome não disponível",
+          ticker: result.symbol || ticker,
+          preco: price,
+          variacao: result.regularMarketChangePercent ?? 0,
+          pl: financial.priceToEarnings ?? 0,
+          roe: financial.returnOnEquity ? financial.returnOnEquity * 100 : 0,
+          dy: calculateDividendYield(result.dividendsData?.cashDividends || [], price),
+          ps: financial.priceToSales ?? 0,
+          logoUrl: result.logoUrl || result.logourl || result.logo || undefined,
         };
+        
         setEmpresa(empresaData);
+        
+        if (backendAvailable) {
+          try {
+            const cnpjResponse = await axios.get(`${BACKEND_URL}/ticker/${ticker}/cnpj`, { timeout: 5000 });
+            
+            if (cnpjResponse.data?.cnpj) {
+              const financialResponse = await axios.get(`${BACKEND_URL}/financials/${cnpjResponse.data.cnpj}`, { timeout: 10000 });
+              
+              setFinancialData(Array.isArray(financialResponse.data) ? financialResponse.data : financialResponse.data?.financials || []);
+            }
+          } catch (backendError) {
+            console.warn("Erro ao buscar dados do backend:", backendError);
+            setErrorDetails("Dados financeiros indisponíveis no momento.");
+          }
+        }
+        
       } catch (error) {
         console.error("Erro ao buscar dados da empresa:", error);
+        setErrorDetails(axios.isAxiosError(error) ? 
+          `Erro na API: ${error.response?.status || 'Desconhecido'} - ${error.message}` : 
+          String(error));
         setEmpresa(null);
       } finally {
         setCarregando(false);
@@ -51,31 +136,73 @@ const EmpresaDetalhesPage = () => {
     };
 
     fetchEmpresa();
-  }, [ticker]);
+  }, [ticker, backendAvailable]);
 
-  if (carregando) return <p className={`p-6 text-center ${isDarkMode ? "text-white" : "text-black"}`}>Carregando dados...</p>;
-  if (!empresa) return <p className={`p-6 text-center ${isDarkMode ? "text-white" : "text-black"}`}>Empresa não encontrada.</p>;
+  const getColorClass = (valor: number | null, isPercent = false) => {
+    if (valor === null) return "";
+    if (isPercent) return valor > 0 ? "text-green-500" : "text-red-600";
+    return valor > 0 && valor < 50 ? "text-green-500" : "text-red-600";
+  };
+
+  const formatValor = (valor: number | null, isPercent = false) => {
+    if (valor === null) return "N/A";
+    return isPercent ? `${valor.toFixed(2).replace(".", ",")}%` : valor.toFixed(2).replace(".", ",");
+  };
+
+  if (carregando) {
+    return (
+      <div className={`p-6 text-center min-h-screen ${isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-black"}`}>
+        <p>Carregando dados...</p>
+        {!backendAvailable && (
+          <p className="text-yellow-500 mt-2">Aviso: Dados financeiros podem estar incompletos (servidor offline)</p>
+        )}
+      </div>
+    );
+  }
+
+  if (!empresa) {
+    return (
+      <div className={`p-6 text-center min-h-screen ${isDarkMode ? "bg-[#01221B]" : "bg-[#f5f5f5]"}`}>
+        <p className="text-lg mb-4">
+          {errorDetails?.includes("Ticker não encontrado") 
+            ? `O ticker ${ticker} não foi encontrado na base de dados.`
+            : errorDetails?.includes("API") 
+            ? "Erro ao conectar com a API de dados financeiros."
+            : "Erro ao carregar dados da empresa."}
+        </p>
+        
+        {errorDetails && (
+          <div className={`mt-4 p-4 rounded-lg max-w-md mx-auto ${
+            isDarkMode ? "bg-red-900 text-red-100" : "bg-red-100 text-red-800"
+          }`}>
+            <p className="font-semibold">Detalhes do erro:</p>
+            <p className="text-sm">{errorDetails}</p>
+          </div>
+        )}
+        
+        <button 
+          onClick={() => navigate(-1)}
+          className={`mt-6 px-4 py-2 rounded ${
+            isDarkMode ? "bg-[#00FF51] text-white" : "bg-green-500 text-white"
+          }`}
+        >
+          Voltar para a lista
+        </button>
+      </div>
+    );
+  }
 
   const precoColor = empresa.variacao >= 0 ? "text-green-600" : "text-red-600";
   const Icon = empresa.variacao >= 0 ? ArrowUpRight : ArrowDownRight;
 
-  // Dados fictícios para a tabela e o gráfico
-  const financialData = [
-    { metrica: "Receita Líquida", "2018": "15,8 T", "2020": "16,8 T", "2021": "15,2 T", "2022": "15,6 T" },
-    { metrica: "Lucro Líquido", "2018": "24,8 mil", "2020": "22,5 mil", "2021": "21,5 mil", "2022": "22,7 mil" },
-    { metrica: "ROE", "2018": "6,23x", "2020": "6,02x", "2021": "6,73x", "2022": "6,73x" },
-  ];
-
-  const chartData = [
-    { ano: "2018", lucro: 24.8, roe: 40 },
-    { ano: "2020", lucro: 22.5, roe: 60 },
-    { ano: "2021", lucro: 21.5, roe: 80 },
-    { ano: "2022", lucro: 22.7, roe: 120 },
-  ];
+  const chartData = financialData.map(data => ({
+    ano: data.Ano,
+    lucro: parseFloat(data.Lucro_Liquido.replace("R$ ", "").replace(/\./g, "").replace(",", ".")) / 1000,
+    roe: data.ROE
+  }));
 
   return (
-    <div className={`p-6 space-y-3 flex flex-col items-center min-h-screen ${isDarkMode ? "bg-[#01221B]" : "bg-[#f5f5f5]"}`}>
-      {/* Botão Voltar */}
+    <div className={`p-6 space-y-6 flex flex-col items-center min-h-screen ${isDarkMode ? "bg-[#01221B]" : "bg-[#f5f5f5]"}`}>
       <div className="w-full max-w-6xl">
         <button
           onClick={() => navigate(-1)}
@@ -89,50 +216,70 @@ const EmpresaDetalhesPage = () => {
         </button>
       </div>
 
-      {/* Cabeçalho da empresa com indicadores */}
       <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl flex flex-col space-y-6 ${
-        isDarkMode ? "bg-[#e7e4e4] text-white" : "bg-white text-black"
+        isDarkMode
+          ? "border-[#EDFDFD] bg-gradient-to-tl from-[#26a48b7f] to-[#27413cbd] text-white"
+          : "border-gray-400 bg-white text-black"
       }`}>
-        <div className="flex flex-col md:flex-row justify-between items-center mb-18">
-          <div className="flex items-center space-x-4">
+        <div className="flex flex-col md:flex-row justify-between items-center mb-6">
+          <div className="flex items-center space-x-6">
             {empresa.logoUrl ? (
-              <img src={empresa.logoUrl} alt="Logo" className="w-20 h-20 rounded-lg object-contain" />
+              <img
+                src={empresa.logoUrl}
+                alt={`${empresa.nome} Logo`}
+                className="w-20 h-20 rounded-lg object-contain"
+                onError={() => setEmpresa({...empresa, logoUrl: undefined})}
+              />
             ) : (
-              <div className={`w-20 h-20 rounded flex items-center justify-center ${
-                isDarkMode ? "bg-[#2a2a2a]" : "bg-gray-200"
-              }`}>Logo</div>
+              <div className={`w-20 h-20 rounded flex items-center justify-center text-sm ${
+                isDarkMode ? "bg-[#2a2a2a] text-white" : "bg-gray-200 text-gray-600"
+              }`}>
+                {empresa.ticker}
+              </div>
             )}
-            <div>
-              <h2 className={`text-lg font-semibold ${isDarkMode ? "text-[#000000]" : "text-black"}`}>{empresa.nome}</h2>
-              <p className={` ${isDarkMode ? "text-[#5b5959]" : "text-gray-500"}`}>{empresa.ticker}</p>
+            <div className="max-w-[70%]">
+              <h2 className={`text-xl font-semibold leading-tight truncate ${
+                isDarkMode ? "text-[#D6EFCD]" : "text-black"
+              }`}>
+                {empresa.nome}
+              </h2>
+              <p className={`text-sm mt-0.5 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-500"}`}>
+                {empresa.ticker}
+              </p>
             </div>
           </div>
-          <div className="text-right">
-            <p className={`text-2xl font-bold ${precoColor}`}>
-              R${empresa.preco.toFixed(2)}
-              <span className="ml-1">{empresa.variacao >= 0 ? "↑" : "↓"}</span>
-            </p>
+          <div className="flex items-center gap-1 text-xl font-semibold">
+            <span className={precoColor}>
+              R${formatValor(empresa.preco)}
+            </span>
+            <Icon size={24} className={precoColor} />
             <p className={`text-sm ${precoColor}`}>
-              {empresa.variacao.toFixed(2)}% <span className={isDarkMode ? "text-[#D6EFCD]" : "text-gray-500"}>hoje</span>
+              {formatValor(empresa.variacao, true)}{" "}
+              <span className={isDarkMode ? "text-[#D6EFCD]" : "text-gray-500"}>hoje</span>
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4">
           {[
+            { nome: "P/L", valor: empresa.pl, unit: "" },
             { nome: "ROE", valor: empresa.roe, unit: "%" },
             { nome: "DY", valor: empresa.dy, unit: "%" },
-            { nome: "P/L", valor: empresa.pl, unit: "" },
-            { nome: "P/S", valor: empresa.ps, unit: "" },
+            { nome: "P/VP", valor: empresa.ps, unit: "" },
           ].map(({ nome, valor, unit }) => (
             <div key={nome} className="flex flex-col items-center">
-              <p className={`uppercase text-lg mb-1 ${isDarkMode ? "text-[#323131]" : "text-black"}`}>{nome}</p>
-              <div className={`bg-white border rounded-lg shadow-sm p-4 w-full text-center ${
-                isDarkMode ? "border-[#EDFDFD] bg-[#42772D] text-white" : "border-gray-300 bg-white text-black"
+              <p className={`uppercase text-sm font-bold ${
+                isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
+              } mb-1`}>
+                {nome}
+              </p>
+              <div className={`border rounded-lg shadow-sm p-4 w-full text-center ${
+                isDarkMode
+                  ? "border-[#EDFDFD] bg-[#27413c7f] text-white"
+                  : "border-gray-300 bg-white text-black"
               }`}>
-                <p className="text-lg font-bold text-green-600">
-                  {valor.toFixed(2)}
-                  {unit}
+                <p className={`text-lg font-bold ${getColorClass(valor, unit === "%")}`}>
+                  {formatValor(valor, unit === "%")}
                 </p>
               </div>
             </div>
@@ -140,107 +287,155 @@ const EmpresaDetalhesPage = () => {
         </div>
       </div>
 
-      {/* Rentabilidade */}
-      <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
-        isDarkMode ? "bg-[#e7e4e4] text-[#323131]" : "bg-white text-black"
-      }`}>
-        <h3 className={`text-lg font-semibold mb-8 ${isDarkMode ? "text-[#0a0a0a]" : "text-black"}`}>Rentabilidade {empresa.nome}</h3>
-        <div className={`flex justify-between text-sm border-b ${
-          isDarkMode ? "text-[#323131] border-[#1d2020]" : "text-gray-700 border-gray-500"
+      {financialData.length > 0 ? (
+        <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${
+          isDarkMode
+            ? "border-[#EDFDFD] bg-gradient-to-tl from-[#26a48b7f] to-[#27413cbd] text-white"
+            : "border-gray-400 bg-white text-black"
         }`}>
-          {["1 ano ","|", "9 meses","|", "6 meses","|", "3 meses","|", "1 mês","|", "Hoje"].map((periodo) => (
-            <span key={periodo}>{periodo}</span>
-          ))}
-        </div>
-      </div>
-
-      {/* Resultados Financeiros */}
-      <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${
-        isDarkMode ? "bg-[#e7e4e4] text-[#323131]" : "bg-white text-black"
-      }`}>
-        <h3 className={`text-lg font-semibold mb-6 ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Resultados Financeiros</h3>
-        <div className="flex flex-col md:flex-row gap-6">
-          {/* Tabela à esquerda */}
-          <div className="w-full md:w-1/2 overflow-x-auto mt-6">
-            <table className="w-full border-collapse text-center">
-              <thead>
-                <tr className={`min-h-16 ${isDarkMode ? "bg-[#2a2a2a]" : "bg-gray-100"}`}>
-                  <th className={`p-4 border-b ${isDarkMode ? "bg-[none] border-[#EDFDFD] text-white" : "bg-[#ffffff] border-b-gray-300 text-black"} text-sm font-semibold`}></th>
-                  <th className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} text-sm font-semibold`}>2018</th>
-                  <th className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} text-sm font-semibold`}>2020</th>
-                  <th className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} text-sm font-semibold`}>2021</th>
-                  <th className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} text-sm font-semibold`}>2022</th>
-                </tr>
-              </thead>
-              <tbody>
-                {financialData.map((row, index) => (
-                  <tr key={index} className={`${index % 2 === 0 ? (isDarkMode ? "bg-[#2a2a2a]" : "bg-white") : (isDarkMode ? "bg-[#333333]" : "bg-gray-50")} min-h-12`}>
-                    <td className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} font-semibold text-sm`}>{row.metrica}</td>
-                    <td className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} text-sm`}>{row["2018"]}</td>
-                    <td className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} text-sm`}>{row["2020"]}</td>
-                    <td className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} text-sm`}>{row["2021"]}</td>
-                    <td className={`p-4 border ${isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"} text-sm`}>{row["2022"]}</td>
+          <h3 className={`text-lg font-semibold mb-6 ${
+            isDarkMode ? "text-[#D6EFCD]" : "text-black"
+          }`}>
+            Resultados Financeiros
+          </h3>
+          
+          <div className="flex flex-col md:flex-row gap-6">
+            <div className="w-full md:w-1/2 overflow-x-auto">
+              <table className="w-full border-collapse text-center">
+                <thead>
+                  <tr className={`min-h-16 ${
+                    isDarkMode ? "bg-[#2a2a2a]" : "bg-gray-100"
+                  }`}>
+                    <th className={`p-4 border-b ${
+                      isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"
+                    } text-sm font-semibold`}>
+                      Ano
+                    </th>
+                    <th className={`p-4 border-b ${
+                      isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"
+                    } text-sm font-semibold`}>
+                      Receita Líquida
+                    </th>
+                    <th className={`p-4 border-b ${
+                      isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"
+                    } text-sm font-semibold`}>
+                      Lucro Líquido
+                    </th>
+                    <th className={`p-4 border-b ${
+                      isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"
+                    } text-sm font-semibold`}>
+                      ROE
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {financialData.map((data, index) => (
+                    <tr key={index} className={`min-h-12 ${
+                      index % 2 === 0
+                        ? isDarkMode
+                          ? "bg-[#2a2a2a]"
+                          : "bg-white"
+                        : isDarkMode
+                        ? "bg-[#333333]"
+                        : "bg-gray-50"
+                    }`}>
+                      <td className={`p-4 border ${
+                        isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"
+                      } font-semibold text-sm`}>
+                        {data.Ano}
+                      </td>
+                      <td className={`p-4 border ${
+                        isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"
+                      } text-sm`}>
+                        {data.Receita_Liquida}
+                      </td>
+                      <td className={`p-4 border ${
+                        isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"
+                      } text-sm`}>
+                        {data.Lucro_Liquido}
+                      </td>
+                      <td className={`p-4 border ${
+                        isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"
+                      } text-sm`}>
+                        {data.ROE.toFixed(2)}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-          {/* Gráfico à direita */}
-          <div className="w-full md:w-1/2">
-            <ComposedChart width={500} height={350} data={chartData} className="mx-auto">
-              <CartesianGrid stroke={isDarkMode ? "#344" : "#e5e7eb"} strokeDasharray="3 3" />
-              <XAxis dataKey="ano" stroke={isDarkMode ? "#D6EFCD" : "#000000"} />
-              <YAxis domain={[0, 120]} stroke={isDarkMode ? "#D6EFCD" : "#000000"} />
-              <Tooltip contentStyle={{ backgroundColor: isDarkMode ? "#2a2a2a" : "#fff", color: isDarkMode ? "#D6EFCD" : "#000" }} />
-              <Legend wrapperStyle={{ color: isDarkMode ? "#D6EFCD" : "#000" }} />
-              <Bar dataKey="lucro" fill={isDarkMode ? "#4b5e5a" : "#4b5e5a"} name="Lucro Líquido" />
-              <Line type="monotone" dataKey="roe" stroke={isDarkMode ? "#D6EFCD" : "#000000"} strokeWidth={2} name="ROE" />
-            </ComposedChart>
+            <div className="w-full md:w-1/2">
+              <ComposedChart
+                width={500}
+                height={350}
+                data={chartData}
+                margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
+                className="mx-auto"
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? "#4A5568" : "#E2E8F0"} />
+                <XAxis 
+                  dataKey="ano" 
+                  stroke={isDarkMode ? "#D6EFCD" : "#4A5568"} 
+                />
+                <YAxis 
+                  yAxisId="left" 
+                  orientation="left" 
+                  stroke={isDarkMode ? "#D6EFCD" : "#4A5568"} 
+                />
+                <YAxis 
+                  yAxisId="right" 
+                  orientation="right" 
+                  stroke={isDarkMode ? "#48BB78" : "#38A169"} 
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: isDarkMode ? "#2D3748" : "#FFFFFF",
+                    borderColor: isDarkMode ? "#4A5568" : "#E2E8F0",
+                    color: isDarkMode ? "#FFFFFF" : "#2D3748",
+                  }}
+                />
+                <Legend 
+                  wrapperStyle={{
+                    color: isDarkMode ? "#D6EFCD" : "#4A5568",
+                  }}
+                />
+                <Bar 
+                  yAxisId="left"
+                  dataKey="lucro" 
+                  name="Lucro Líquido (mil)" 
+                  fill={isDarkMode ? "#4FD1C5" : "#38B2AC"} 
+                />
+                <Line 
+                  yAxisId="right"
+                  type="monotone" 
+                  dataKey="roe" 
+                  name="ROE (%)" 
+                  stroke={isDarkMode ? "#F6E05E" : "#D69E2E"} 
+                  strokeWidth={2}
+                />
+              </ComposedChart>
+            </div>
           </div>
         </div>
-      </div>
-
-      {/* Resumo Executivo */}
-      <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
-        isDarkMode ? "bg-[#e7e4e4] text-[#323131]" : "bg-white text-black"
-      }`}>
-        <h3 className={`text-lg font-semibold mb-4 ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Resumo Executivo {empresa.nome}</h3>
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className={`bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40 ${
-            isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
+      ) : (
+        <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${
+          isDarkMode
+            ? "border-[#EDFDFD] bg-gradient-to-tl from-[#26a48b7f] to-[#27413cbd] text-white"
+            : "border-gray-400 bg-white text-black"
+        }`}>
+          <h3 className={`text-lg font-semibold mb-4 ${
+            isDarkMode ? "text-[#D6EFCD]" : "text-black"
           }`}>
-            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Conclusão</p>
-            <p className={`text-gray-600 text-sm flex-1 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>
-              Análise detalhada da empresa baseada nos dados financeiros disponíveis...
-            </p>
-          </div>
-          <div className={`bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40 ${
-            isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
-          }`}>
-            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Pontos Positivos</p>
-            <p className={`text-gray-600 text-sm flex-1 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>Crescimento consistente, boa gestão...</p>
-          </div>
-          <div className={`bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40 ${
-            isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
-          }`}>
-            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Pontos Negativos</p>
-            <p className={`text-gray-600 text-sm flex-1 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>Volatilidade no mercado, dívidas...</p>
-          </div>
-          <div className={`bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40 ${
-            isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
-          }`}>
-            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Pontos de Atenção</p>
-            <p className={`text-gray-600 text-sm flex-1 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>Riscos regulatórios, competição...</p>
-          </div>
-          <div className={`bg-white rounded-lg shadow-md p-4 flex flex-col min-h-40 ${
-            isDarkMode ? "bg-[#42772D] text-white" : "bg-white text-black"
-          }`}>
-            <p className={`font-semibold mb-1 text-sm ${isDarkMode ? "text-[#323131]" : "text-black"}`}>Previsão para 2026</p>
-            <p className={`text-gray-600 text-sm flex-1 ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>Projeção de crescimento de X%...</p>
-          </div>
+            Dados Financeiros
+          </h3>
+          <p className={isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}>
+            {backendAvailable 
+              ? "Dados financeiros não disponíveis para esta empresa."
+              : "Servidor de dados financeiros temporariamente indisponível."}
+          </p>
         </div>
-      </div>
+      )}
     </div>
   );
 };
