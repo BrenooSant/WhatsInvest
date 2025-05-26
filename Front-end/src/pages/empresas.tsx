@@ -21,6 +21,9 @@ const BACKEND_URL = "http://localhost:8000";
 
 const TICKERS: string[] = [
   "VALE3",
+  "PETR3",
+  "RRRP3",
+  "TTEN3"
 ];
 
 
@@ -329,9 +332,9 @@ return (
             <div
               key={empresa.ticker}
               onClick={() => navigate(`/empresa/${empresa.ticker}`)}
-              className={`cursor-pointer border rounded-2xl p-6 shadow-sm w-full max-w-[500px] h-[180px] hover:shadow-md transition ${
+              className={` border rounded-2xl p-6 shadow-sm w-full max-w-[500px] h-[180px] ${
                 isDarkMode
-                  ? "border-[#EDFDFD] bg-gradient-to-tl from-[#26a48b7f] to-[#27413cbd] text-white hover:from-[#26a48b] hover:to-[#27413c]"
+                  ? "border-[#EDFDFD] bg-gradient-to-tl from-[#26a48b7f] to-[#27413cbd] text-white hover:from-[none] hover:to-[none]"
                   : "border-gray-400 bg-white text-black hover:bg-gray-50"
               }`}
             >
