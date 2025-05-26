@@ -24,7 +24,7 @@ TICKER_TO_CNPJ = {
     "TTEN3": "94.813.102/0001-70",
     "PETR3": "33.000.167/0001-01",
     "VALE3": "33.592.510/0001-54",
-    # Adicione outros tickers se necessário, com os CNPJs corretos
+    
 }
 
 CVM_URLS = [
