@@ -29,6 +29,9 @@ const BACKEND_URL = "http://127.0.0.1:8000";
 
 const calculateDividendYield = (dividends: any[], price: number): number => {
   if (!dividends || !Array.isArray(dividends) || price === 0) return 0;
+  const totalDividends = dividends.reduce((sum, dividend) => sum + (dividend.amount || 0), 0);
+  return (totalDividends / price) * 100 || 0;
+};
 
 const EmpresaDetalhesPage: React.FC = () => {
   const { ticker } = useParams<{ ticker: string }>();
@@ -40,17 +43,12 @@ const EmpresaDetalhesPage: React.FC = () => {
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [backendAvailable, setBackendAvailable] = useState(true);
 
-  // Função fetchDadosFinanceiros implementada conforme você pediu
   const fetchDadosFinanceiros = async (ticker: string) => {
     try {
-      // Etapa 1: obter CNPJ
       const cnpjRes = await axios.get(`${BACKEND_URL}/ticker/${ticker}/cnpj`);
       const rawCnpj = cnpjRes.data.cnpj;
-      const cnpj = rawCnpj.replace(/\D/g, ""); // Remove ".", "/", "-"
-
-      // Etapa 2: buscar dados financeiros usando CNPJ normalizado
+      const cnpj = rawCnpj.replace(/\D/g, "");
       const dadosRes = await axios.get(`${BACKEND_URL}/financials/${cnpj}`);
-
       console.log("Dados obtidos:", dadosRes.data);
       return dadosRes.data;
     } catch (error) {
@@ -86,8 +84,10 @@ const EmpresaDetalhesPage: React.FC = () => {
       setErrorDetails(null);
       
       try {
-        const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
+        const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&fundamentals=true&token=${BRAPI_TOKEN}`;
         const response = await axios.get(url, { timeout: 15000 });
+        
+        console.log("Resposta bruta da API brapi.dev:", response.data);
         
         if (!response.data?.results?.[0]) {
           throw new Error("Ticker não encontrado na API");
@@ -102,28 +102,34 @@ const EmpresaDetalhesPage: React.FC = () => {
           ticker: result.symbol || ticker,
           preco: price,
           variacao: result.regularMarketChangePercent ?? 0,
-          pl: financial.priceToEarnings ?? 0,
-          roe: financial.returnOnEquity ? financial.returnOnEquity * 100 : 0,
+          pl: financial.priceToEarnings !== undefined ? financial.priceToEarnings : 0,
+          roe: financial.returnOnEquity !== undefined ? financial.returnOnEquity * 100 : 0,
           dy: calculateDividendYield(result.dividendsData?.cashDividends || [], price),
-          ps: financial.priceToSales ?? 0,
+          ps: financial.priceToSales !== undefined ? financial.priceToSales : 0,
           logoUrl: result.logoUrl || result.logourl || result.logo || undefined,
         };
         
+        console.log("Empresa Data:", empresaData);
         setEmpresa(empresaData);
         
         if (backendAvailable) {
           const dados = await fetchDadosFinanceiros(ticker);
           if (dados) {
-            // Ajuste para garantir que seja array e atribuir ao estado
             setFinancialData(Array.isArray(dados) ? dados : dados.financials || []);
           }
         }
         
       } catch (error) {
         console.error("Erro ao buscar dados da empresa:", error);
-        setErrorDetails(axios.isAxiosError(error) ? 
-          `Erro na API: ${error.response?.status || 'Desconhecido'} - ${error.message}` : 
-          String(error));
+        if (axios.isAxiosError(error)) {
+          if (error.response?.status === 400) {
+            setErrorDetails("Requisição inválida à API. Verifique o ticker ou o formato da solicitação.");
+          } else {
+            setErrorDetails(`Erro na API: ${error.response?.status || 'Desconhecido'} - ${error.message}`);
+          }
+        } else {
+          setErrorDetails(String(error));
+        }
         setEmpresa(null);
       } finally {
         setCarregando(false);
@@ -133,14 +139,14 @@ const EmpresaDetalhesPage: React.FC = () => {
     fetchEmpresa();
   }, [ticker, backendAvailable]);
 
-  const getColorClass = (valor: number | null, isPercent = false) => {
-    if (valor === null) return "";
+  const getColorClass = (valor: number | null | undefined, isPercent = false) => {
+    if (valor == null) return "";
     if (isPercent) return valor > 0 ? "text-green-500" : "text-red-600";
     return valor > 0 && valor < 50 ? "text-green-500" : "text-red-600";
   };
 
-  const formatValor = (valor: number | null, isPercent = false) => {
-    if (valor === null) return "N/A";
+  const formatValor = (valor: number | null | undefined, isPercent = false) => {
+    if (valor == null || typeof valor !== 'number') return "N/A";
     return isPercent ? `${valor.toFixed(2).replace(".", ",")}%` : valor.toFixed(2).replace(".", ",");
   };
 
@@ -161,7 +167,7 @@ const EmpresaDetalhesPage: React.FC = () => {
         <p className="text-lg mb-4">
           {errorDetails?.includes("Ticker não encontrado") 
             ? `O ticker ${ticker} não foi encontrado na base de dados.`
-            : errorDetails?.includes("API") 
+            : errorDetails?.includes("API") || errorDetails?.includes("Requisição inválida")
             ? "Erro ao conectar com a API de dados financeiros."
             : "Erro ao carregar dados da empresa."}
         </p>
@@ -193,7 +199,7 @@ const EmpresaDetalhesPage: React.FC = () => {
   const chartData = financialData.map(data => ({
     ano: data.Ano,
     lucro: parseFloat(data.Lucro_Liquido.replace("R$ ", "").replace(/\./g, "").replace(",", ".")) / 1000,
-    roe: data.ROE
+    roe: data.ROE / 1e7
   }));
 
   return (
@@ -306,7 +312,7 @@ const EmpresaDetalhesPage: React.FC = () => {
                     } text-sm font-semibold`}>
                       Ano
                     </th>
-                    <th className={`p-4 border-b ${
+                    <th className={`{p-4 border-b ${
                       isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"
                     } text-sm font-semibold`}>
                       Receita Líquida
@@ -352,7 +358,7 @@ const EmpresaDetalhesPage: React.FC = () => {
                       <td className={`p-4 border ${
                         isDarkMode ? "border-[#EDFDFD] text-white" : "border-gray-300 text-black"
                       } text-sm`}>
-                        {data.ROE.toFixed(2)}%
+                        {(data.ROE / 1e7).toFixed(2)}%
                       </td>
                     </tr>
                   ))}
