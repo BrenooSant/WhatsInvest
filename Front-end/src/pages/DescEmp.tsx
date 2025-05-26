@@ -84,7 +84,7 @@ const EmpresaDetalhesPage: React.FC = () => {
       setErrorDetails(null);
       
       try {
-        const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,dividends&token=${BRAPI_TOKEN}`;
+        const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
         const response = await axios.get(url, { timeout: 15000 });
         
         if (!response.data?.results?.[0]) {

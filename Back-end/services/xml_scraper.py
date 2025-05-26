@@ -24,24 +24,13 @@ TICKER_TO_CNPJ = {
     "TTEN3": "94.813.102/0001-70",
     "PETR3": "33.000.167/0001-01",
     "VALE3": "33.592.510/0001-54",
-    "ITUB4": "60.701.190/0001-04",  # Itaú Unibanco
-    "BBDC4": "58.160.789/0001-28",  # Bradesco
-    "ABEV3": "07.526.557/0001-00",  # Ambev
-    "B3SA3": "09.346.601/0001-25",  # B3
-    "BBAS3": "00.000.000/0001-91",  # Banco do Brasil
-    "MGLU3": "08.402.241/0001-40",  # Magazine Luiza
-    "AMER3": "07.625.200/0001-89",  # Americanas (antigo BTOW3)
-    "CIEL3": "01.027.058/0001-91",  # Cielo
-    "BRFS3": "01.838.723/0001-27",  # BRF
-    "GOLL4": "06.164.253/0001-87",  # Gol
-    "LREN3": "71.614.234/0001-07"   # Lojas Renner
 }
 
 CVM_URLS = [
     "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2021.zip",
     "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2022.zip",
-    "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2023.zip"
-    "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2024.zip"
+    "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2023.zip",
+    "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2024.zip",
 ]
 
 TEMP_DIR = "temp_cvm_files"

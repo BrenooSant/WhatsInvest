@@ -16,9 +16,9 @@ function App() {
         <Route path="/" element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="sobre" element={<Sob isDarkMode={false}  />} />
-          <Route path="empresa" element={<Cardhome isDarkMode={false}  />} />
+          <Route path="empresa" element={<Cardhome   />} />
           <Route path="empresas" element={<Empres />} />
-          <Route path="calculadora" element={<Calculadora isDarkMode={false} />} />
+          <Route path="calculadora" element={<Calculadora  />} />
           <Route path="contato" element={<Cont isDarkMode={false}  />} />
           <Route path="/empresa/:ticker" element={<EmpresaDetalhe />} />  
         </Route>
