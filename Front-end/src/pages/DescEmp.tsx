@@ -27,26 +27,8 @@ interface FinancialData {
 const BRAPI_TOKEN = "TOKEN_FALSO_DE_EXEMPLO";
 const BACKEND_URL = "http://127.0.0.1:8000";
 
-function calculateDividendYield(dividends: any[], price: number): number {
-  if (!dividends || price === 0) return 0;
-  const oneYearAgo = new Date();
-  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-
-  let totalDividends = 0;
-  for (const dividend of dividends) {
-    if (dividend.paymentDate) {
-      try {
-        const paymentDate = new Date(dividend.paymentDate);
-        if (oneYearAgo <= paymentDate && paymentDate <= new Date()) {
-          totalDividends += dividend.rate;
-        }
-      } catch {
-        continue;
-      }
-    }
-  }
-  return totalDividends > 0 ? (totalDividends / price) * 100 : 0;
-}
+const calculateDividendYield = (dividends: any[], price: number): number => {
+  if (!dividends || !Array.isArray(dividends) || price === 0) return 0;
 
 const EmpresaDetalhesPage: React.FC = () => {
   const { ticker } = useParams<{ ticker: string }>();
@@ -57,6 +39,26 @@ const EmpresaDetalhesPage: React.FC = () => {
   const [carregando, setCarregando] = useState(true);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [backendAvailable, setBackendAvailable] = useState(true);
+
+  // Função fetchDadosFinanceiros implementada conforme você pediu
+  const fetchDadosFinanceiros = async (ticker: string) => {
+    try {
+      // Etapa 1: obter CNPJ
+      const cnpjRes = await axios.get(`${BACKEND_URL}/ticker/${ticker}/cnpj`);
+      const rawCnpj = cnpjRes.data.cnpj;
+      const cnpj = rawCnpj.replace(/\D/g, ""); // Remove ".", "/", "-"
+
+      // Etapa 2: buscar dados financeiros usando CNPJ normalizado
+      const dadosRes = await axios.get(`${BACKEND_URL}/financials/${cnpj}`);
+
+      console.log("Dados obtidos:", dadosRes.data);
+      return dadosRes.data;
+    } catch (error) {
+      console.error("Erro ao buscar dados do backend:", error);
+      setErrorDetails("Dados financeiros indisponíveis no momento.");
+      return null;
+    }
+  };
 
   useEffect(() => {
     const checkBackend = async () => {
@@ -110,17 +112,10 @@ const EmpresaDetalhesPage: React.FC = () => {
         setEmpresa(empresaData);
         
         if (backendAvailable) {
-          try {
-            const cnpjResponse = await axios.get(`${BACKEND_URL}/ticker/${ticker}/cnpj`, { timeout: 5000 });
-            
-            if (cnpjResponse.data?.cnpj) {
-              const financialResponse = await axios.get(`${BACKEND_URL}/financials/${cnpjResponse.data.cnpj}`, { timeout: 10000 });
-              
-              setFinancialData(Array.isArray(financialResponse.data) ? financialResponse.data : financialResponse.data?.financials || []);
-            }
-          } catch (backendError) {
-            console.warn("Erro ao buscar dados do backend:", backendError);
-            setErrorDetails("Dados financeiros indisponíveis no momento.");
+          const dados = await fetchDadosFinanceiros(ticker);
+          if (dados) {
+            // Ajuste para garantir que seja array e atribuir ao estado
+            setFinancialData(Array.isArray(dados) ? dados : dados.financials || []);
           }
         }
         
