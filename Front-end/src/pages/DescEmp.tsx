@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, Pencil } from "lucide-react";
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { useTheme } from "../ThemeContext";
 
@@ -287,6 +287,18 @@ const EmpresaDetalhesPage: React.FC = () => {
           ))}
         </div>
       </div>
+      
+      <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
+        isDarkMode ? "bg-[#e7e4e4] text-[#323131]" : "bg-white text-black"
+      }`}>
+        <h3 className={`text-lg font-semibold mb-8 ${isDarkMode ? "text-[#0a0a0a]" : "text-black"}`}>Rentabilidade {empresa.nome}</h3>
+        <div className={`flex justify-between text-sm border-b ${
+          isDarkMode ? "text-[#323131] border-[#1d2020]" : "text-gray-700 border-gray-500"
+        }`}>
+          {["1 ano ","|", "9 meses","|", "6 meses","|", "3 meses","|", "1 mês","|", "Hoje"].map((periodo) => (
+            <span key={periodo}>{periodo}</span>))}
+          </div>
+      </div>
 
       {financialData.length > 0 ? (
         <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${
@@ -435,8 +447,39 @@ const EmpresaDetalhesPage: React.FC = () => {
               ? "Dados financeiros não disponíveis para esta empresa."
               : "Servidor de dados financeiros temporariamente indisponível."}
           </p>
-        </div>
+        </div>  
       )}
+      <h3 className={`text-lg font-semibold mb-6 ${
+            isDarkMode ? "text-[#D6EFCD]" : "text-black"
+          }`}>
+            Resultados Financeiros
+          </h3>
+        <div className="grid grid-cols-5 grid-rows-6 gap-4 rounded-lg shadow-md p-6 w-full max-w-6xl bg-[#ffffff]">
+
+            <div className="col-span-3 row-span-4 bg-[#f5f5f5] h-80 rounded-lg">
+              <h3 className="text-lg font-medium p-4 ">Conclusão</h3>
+            </div>
+
+            <div className="col-span-2 row-span-2 col-start-4 bg-[#f5f5f5] h-40 rounded-lg">
+              <h3 className="text-lg font-medium p-4">Pontos Positivos</h3>
+              </div>
+
+            <div className="col-span-2 row-span-2 col-start-4 row-start-3 bg-[#f5f5f5] h-40 rounded-lg">
+            <h3 className="text-lg font-medium p-4">Pontos Negativos</h3>
+            </div>
+
+            <div className="col-span-2 row-span-2 col-start-4 row-start-5 bg-[#f5f5f5] h-40 rounded-lg">
+            <h3 className="text-lg font-medium p-4">Pontos de atenção</h3>
+            </div>
+
+            <div className="col-span-3 row-span-2 col-start-1 row-start-5 bg-[#f5f5f5] rounded-lg">
+            <h3 className="text-lg font-medium p-4">Previsão para 2026</h3>
+            <button className="flex  text-gray-500 hover:text-black">
+            <Pencil size={18} />
+            </button>
+            </div>
+
+        </div>
     </div>
   );
 };
