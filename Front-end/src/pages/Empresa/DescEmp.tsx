@@ -3,7 +3,8 @@ import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { ArrowUpRight, ArrowDownRight, Pencil } from "lucide-react";
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
-import { useTheme } from "../ThemeContext";
+import { useTheme } from "../../ThemeContext";
+import Resumo_Exec from "./Res_Exec";
 
 interface EmpresaData {
   nome: string;
@@ -449,37 +450,7 @@ const EmpresaDetalhesPage: React.FC = () => {
           </p>
         </div>  
       )}
-      <h3 className={`text-lg font-semibold mb-6 ${
-            isDarkMode ? "text-[#D6EFCD]" : "text-black"
-          }`}>
-            Resultados Financeiros
-          </h3>
-        <div className="grid grid-cols-5 grid-rows-6 gap-4 rounded-lg shadow-md p-6 w-full max-w-6xl bg-[#ffffff]">
-
-            <div className="col-span-3 row-span-4 bg-[#f5f5f5] h-80 rounded-lg">
-              <h3 className="text-lg font-medium p-4 ">Conclusão</h3>
-            </div>
-
-            <div className="col-span-2 row-span-2 col-start-4 bg-[#f5f5f5] h-40 rounded-lg">
-              <h3 className="text-lg font-medium p-4">Pontos Positivos</h3>
-              </div>
-
-            <div className="col-span-2 row-span-2 col-start-4 row-start-3 bg-[#f5f5f5] h-40 rounded-lg">
-            <h3 className="text-lg font-medium p-4">Pontos Negativos</h3>
-            </div>
-
-            <div className="col-span-2 row-span-2 col-start-4 row-start-5 bg-[#f5f5f5] h-40 rounded-lg">
-            <h3 className="text-lg font-medium p-4">Pontos de atenção</h3>
-            </div>
-
-            <div className="col-span-3 row-span-2 col-start-1 row-start-5 bg-[#f5f5f5] rounded-lg">
-            <h3 className="text-lg font-medium p-4">Previsão para 2026</h3>
-            <button className="flex  text-gray-500 hover:text-black">
-            <Pencil size={18} />
-            </button>
-            </div>
-
-        </div>
+      <Resumo_Exec/>
     </div>
   );
 };
