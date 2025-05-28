@@ -2,7 +2,7 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { useTheme } from "../ThemeContext";
+import { useTheme } from "../../ThemeContext";
 
 interface EmpresaData {
   nome: string;
@@ -15,9 +15,8 @@ interface EmpresaData {
   variacao: number;
 }
 
-const BRAPI_TOKEN = "nRWJbH5Bp5SGETJjtpSrNi";
-const BACKEND_URL = "http://localhost:8000";
-
+const BRAPI_TOKEN = import.meta.env.VITE_BRAPI_TOKEN;
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
 
 const TICKERS: string[] = [
   "VALE3",

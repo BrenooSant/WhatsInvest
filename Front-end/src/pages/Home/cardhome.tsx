@@ -16,7 +16,8 @@ interface EmpresaData {
   variacao?: number;
 }
 
-const BRAPI_TOKEN = "nRWJbH5Bp5SGETJjtpSrNi";
+const BRAPI_TOKEN = import.meta.env.VITE_BRAPI_TOKEN;
+
 
 function calculateDividendYield(dividends: any[], price: number): number {
   if (!dividends || price === 0) return 0;

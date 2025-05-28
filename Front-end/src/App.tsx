@@ -3,11 +3,12 @@ import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Layout from "./layout"; 
 import Home from "./pages/Home/home";
 import Sob from "./pages/Home/sobre";
-import Empres from "./pages/empresas";
+import Empres from "./pages/Empresa/empresas";
 import Cont from "./pages/Home/contato";
 import Calculadora from "./pages/calculadora";
 import Cardhome from "./pages/Home/cardhome";
-import EmpresaDetalhe from "./pages/DescEmp";
+import EmpresaDetalhe from "./pages/Empresa/DescEmp";
+import Edit from "./pages/Empresa/Edit"
 
 function App() {
   return (
@@ -20,6 +21,7 @@ function App() {
           <Route path="empresas" element={<Empres />} />
           <Route path="calculadora" element={<Calculadora  />} />
           <Route path="contato" element={<Cont isDarkMode={false}  />} />
+          <Route path="/akjdniuecni" element={<Edit />} />  
           <Route path="/empresa/:ticker" element={<EmpresaDetalhe />} />  
         </Route>
       </Routes>
