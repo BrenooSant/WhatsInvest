@@ -1,36 +1,33 @@
 import React, { useState } from 'react';
+import { useAdmin } from "./loggedIn";
 
 export default function Edit() {
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [loggedIn, setLoggedIn] = useState(false);
+  const { login, isAdmin } = useAdmin();
 
-  
- const REAL_ID = import.meta.env.VITE_REAL_ID;
- const REAL_PASSWORD = import.meta.env.VITE_REAL_PASSWORD;
-
+  const REAL_ID = import.meta.env.VITE_REAL_ID;
+  const REAL_PASSWORD = import.meta.env.VITE_REAL_PASSWORD;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    // Verifica se os campos estão preenchidos
     if (!id || !password) {
       setError('Por favor, preencha todos os campos.');
       return;
     }
 
-    // Verifica as credenciais
     if (id === REAL_ID && password === REAL_PASSWORD) {
-      setLoggedIn(true);
+      login(); // <- aqui você ativa o contexto
       console.log('Login bem-sucedido');
     } else {
       setError('ID ou senha incorretos.');
     }
   };
 
-  if (loggedIn) {
+  if (isAdmin) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-green-100">
         <h1 className="text-2xl font-bold text-green-800">Bem-vindo, {id}!</h1>
