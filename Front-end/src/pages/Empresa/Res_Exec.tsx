@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Pencil } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import { supabase } from "../../supabaseClient";
+import { Pencil, FloppyDisk } from "@phosphor-icons/react";
 import { useTheme } from "../../ThemeContext";
 import { useAdmin } from "./loggedIn";
 
@@ -10,9 +11,22 @@ type SectionKey =
   | "pontosAtencao"
   | "previsao2026";
 
+type ResumoEntry = {
+  section: SectionKey;
+  content: string;
+};
+
 const Resumo_Exec = () => {
   const { isAdmin } = useAdmin();
   const { isDarkMode } = useTheme();
+
+  const [content, setContent] = useState<Record<SectionKey, string>>({
+    conclusao: "",
+    pontosPositivos: "",
+    pontosNegativos: "",
+    pontosAtencao: "",
+    previsao2026: "",
+  });
 
   const [editMode, setEditMode] = useState<Record<SectionKey, boolean>>({
     conclusao: false,
@@ -22,21 +36,52 @@ const Resumo_Exec = () => {
     previsao2026: false,
   });
 
-  const [content, setContent] = useState<Record<SectionKey, string>>({
-    conclusao: "Conclusão",
-    pontosPositivos: "Pontos Positivos",
-    pontosNegativos: "Pontos Negativos",
-    pontosAtencao: "Pontos de Atenção",
-    previsao2026: "Previsão para 2026",
-  });
+  useEffect(() => {
+    const fetchResumo = async () => {
+      const { data, error } = await supabase
+        .from("resumo_exec")
+        .select("section, content");
+
+      if (error) {
+        console.error("Erro ao buscar resumo:", error);
+        return;
+      }
+
+      const initial: Record<SectionKey, string> = {
+        conclusao: "",
+        pontosPositivos: "",
+        pontosNegativos: "",
+        pontosAtencao: "",
+        previsao2026: "",
+      };
+
+      data.forEach((entry: ResumoEntry) => {
+        initial[entry.section] = entry.content;
+      });
+
+      setContent(initial);
+    };
+
+    fetchResumo();
+  }, []);
 
   const toggleEditMode = (section: SectionKey) => {
-    if (!isAdmin) return; // Impede edição se não for admin
     setEditMode((prev) => ({ ...prev, [section]: !prev[section] }));
   };
 
-  const handleContentChange = (section: SectionKey, value: string) => {
-    setContent((prev) => ({ ...prev, [section]: value }));
+  const saveContent = async (section: SectionKey) => {
+    const { error } = await supabase
+      .from("resumo_exec")
+      .update({ content: content[section] })
+      .eq("section", section);
+
+    if (error) {
+      console.error("Erro ao salvar:", error);
+      return;
+    }
+
+    // Sai do modo de edição após salvar
+    setEditMode((prev) => ({ ...prev, [section]: false }));
   };
 
   const renderSection = (
@@ -44,66 +89,44 @@ const Resumo_Exec = () => {
     title: string,
     className: string
   ) => (
-    <div className={`relative ${className} bg-[#f5f5f5] rounded-lg`}>
-      {isAdmin && (
-        <div className="absolute top-4 right-4">
-          <button
-            onClick={() => toggleEditMode(section)}
-            className="text-gray-500 hover:text-black"
-          >
-            <Pencil size={18} />
-          </button>
-        </div>
-      )}
-      {isAdmin && editMode[section] ? (
+    <div key={section} className={`p-4 rounded border border-gray-300 ${className} ${isDarkMode ? "bg-zinc-800 text-white" : "bg-zinc-100 text-black"}`}>
+      <div className="flex justify-between items-center mb-2">
+        <h4 className="text-lg font-semibold">{title}</h4>
+        {isAdmin && (
+          <div className="flex gap-2">
+            {!editMode[section] ? (
+              <button onClick={() => toggleEditMode(section)} aria-label={`Editar ${title}`}>
+                <Pencil size={20} />
+              </button>
+            ) : (
+              <button onClick={() => saveContent(section)} aria-label={`Salvar ${title}`}>
+                <FloppyDisk size={20} />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {editMode[section] ? (
         <textarea
-          className="w-full h-full p-4 text-lg font-medium resize-none"
           value={content[section]}
-          onChange={(e) => handleContentChange(section, e.target.value)}
-          onBlur={() => toggleEditMode(section)}
-          autoFocus
+          onChange={(e) => setContent((prev) => ({ ...prev, [section]: e.target.value }))}
+          className="w-full h-full p-2"
         />
       ) : (
-        <h3 className="text-lg font-medium p-4">{content[section]}</h3>
+        <p className="whitespace-pre-wrap">{content[section]}</p>
       )}
     </div>
   );
 
   return (
     <>
-      <h3
-        className={`text-lg font-semibold mb-6 ${
-          isDarkMode ? "text-[#D6EFCD]" : "text-black"
-        }`}
-      >
-        Resultados Financeiros
-      </h3>
-      <div className="grid grid-cols-5 grid-rows-6 gap-4 rounded-lg shadow-md p-6 w-full max-w-6xl bg-[#ffffff]">
-        {renderSection(
-          "conclusao",
-          "Conclusão",
-          "col-span-3 row-span-4 h-80"
-        )}
-        {renderSection(
-          "pontosPositivos",
-          "Pontos Positivos",
-          "col-span-2 row-span-2 col-start-4 h-40"
-        )}
-        {renderSection(
-          "pontosNegativos",
-          "Pontos Negativos",
-          "col-span-2 row-span-2 col-start-4 row-start-3 h-40"
-        )}
-        {renderSection(
-          "pontosAtencao",
-          "Pontos de Atenção",
-          "col-span-2 row-span-2 col-start-4 row-start-5 h-40"
-        )}
-        {renderSection(
-          "previsao2026",
-          "Previsão para 2026",
-          "col-span-3 row-span-2 col-start-1 row-start-5"
-        )}
+      <h3 className="text-2xl font-bold mb-4">Resultados Financeiros</h3>
+      <div className="grid grid-cols-5 grid-rows-6 gap-4 rounded-lg shadow-md p-6 w-full max-w-6xl bg-white dark:bg-zinc-900">
+        {renderSection("conclusao", "Conclusão", "col-span-3 row-span-4 h-80")}
+        {renderSection("pontosPositivos", "Pontos Positivos", "col-span-2 row-span-2 col-start-4 h-40")}
+        {renderSection("pontosNegativos", "Pontos Negativos", "col-span-2 row-span-2 col-start-4 row-start-3 h-40")}
+        {renderSection("pontosAtencao", "Pontos de Atenção", "col-span-2 row-span-2 col-start-4 row-start-5 h-40")}
+        {renderSection("previsao2026", "Previsão para 2026", "col-span-3 row-span-2 col-start-1 row-start-5")}
       </div>
     </>
   );
