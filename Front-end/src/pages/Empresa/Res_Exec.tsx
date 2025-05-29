@@ -43,7 +43,7 @@ const Resumo_Exec = () => {
         .select("section, content");
 
       if (error) {
-        console.error("Erro ao buscar resumo:", error);
+        console.error("Erro ao buscar resumo:", error.message, error.details);
         return;
       }
 
@@ -72,16 +72,36 @@ const Resumo_Exec = () => {
   const saveContent = async (section: SectionKey) => {
     const { error } = await supabase
       .from("resumo_exec")
-      .update({ content: content[section] })
-      .eq("section", section);
+      .upsert({ section: section, content: content[section] }, { onConflict: "section" });
 
     if (error) {
-      console.error("Erro ao salvar:", error);
+      console.error(`Erro ao salvar ${section}:`, error.message, error.details);
       return;
     }
 
-    // Sai do modo de edição após salvar
+    console.log(`Seção ${section} salva com sucesso!`);
     setEditMode((prev) => ({ ...prev, [section]: false }));
+  };
+
+  const saveAll = async () => {
+    const sections: SectionKey[] = ["conclusao", "pontosPositivos", "pontosNegativos", "pontosAtencao", "previsao2026"];
+    for (const section of sections) {
+      const { error } = await supabase
+        .from("resumo_exec")
+        .upsert({ section, content: content[section] }, { onConflict: "section" });
+      if (error) {
+        console.error(`Erro ao salvar ${section}:`, error.message, error.details);
+        return;
+      }
+    }
+    console.log("Todas as seções salvas com sucesso!");
+    setEditMode({
+      conclusao: false,
+      pontosPositivos: false,
+      pontosNegativos: false,
+      pontosAtencao: false,
+      previsao2026: false,
+    });
   };
 
   const renderSection = (
@@ -121,6 +141,15 @@ const Resumo_Exec = () => {
   return (
     <>
       <h3 className="text-2xl font-bold mb-4">Resultados Financeiros</h3>
+      {isAdmin && (
+        <button
+          onClick={saveAll}
+          className="mb-4 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+          aria-label="Salvar todas as seções"
+        >
+          Salvar Tudo
+        </button>
+      )}
       <div className="grid grid-cols-5 grid-rows-6 gap-4 rounded-lg shadow-md p-6 w-full max-w-6xl bg-white dark:bg-zinc-900">
         {renderSection("conclusao", "Conclusão", "col-span-3 row-span-4 h-80")}
         {renderSection("pontosPositivos", "Pontos Positivos", "col-span-2 row-span-2 col-start-4 h-40")}
