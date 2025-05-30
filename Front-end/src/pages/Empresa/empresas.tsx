@@ -90,7 +90,7 @@ export default function EmpresaLista() {
 
           const keyStats = result.defaultKeyStatistics || {};
           const eps = keyStats.trailingEps;
-          const price = financial.currentPrice ?? result.regularMarketPrice ?? 0;
+          const price = result.regularMarketPrice ?? result.financial.currentPrice ?? null;
           const pl = eps && eps !== 0 ? price / eps : 0;
 
           const dividends = result.dividendsData?.cashDividends || [];
