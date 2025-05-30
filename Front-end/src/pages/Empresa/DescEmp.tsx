@@ -96,7 +96,8 @@ const EmpresaDetalhesPage: React.FC = () => {
         
         const result = response.data.results[0];
         const financial = result.financialData || {};
-        const price = financial.currentPrice ?? result.regularMarketPrice ?? 0;
+        const price = result.regularMarketPrice ?? result.financial.currentPrice ?? null;
+
         
         const empresaData: EmpresaData = {
           nome: result.longName || result.shortName || result.symbol || "Nome não disponível",
