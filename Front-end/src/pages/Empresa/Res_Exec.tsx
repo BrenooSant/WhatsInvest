@@ -109,7 +109,7 @@ const Resumo_Exec = () => {
     title: string,
     className: string
   ) => (
-    <div key={section} className={`p-4 rounded border border-gray-300 ${className} ${isDarkMode ? "bg-zinc-800 text-white" : "bg-zinc-100 text-black"}`}>
+    <div key={section} className={`p-4 rounded border border-gray-500 ${className} ${isDarkMode ? "bg-[#f5f5f5ee]text-black" : "bg-zinc-100 text-black"}`}>
       <div className="flex justify-between items-center mb-2">
         <h4 className="text-lg font-semibold">{title}</h4>
         {isAdmin && (
@@ -150,12 +150,12 @@ const Resumo_Exec = () => {
           Salvar Tudo
         </button>
       )}
-      <div className="grid grid-cols-5 grid-rows-6 gap-4 rounded-lg shadow-md p-6 w-full max-w-6xl bg-white dark:bg-zinc-900">
-        {renderSection("conclusao", "Conclusão", "col-span-3 row-span-4 h-80")}
-        {renderSection("pontosPositivos", "Pontos Positivos", "col-span-2 row-span-2 col-start-4 h-40")}
-        {renderSection("pontosNegativos", "Pontos Negativos", "col-span-2 row-span-2 col-start-4 row-start-3 h-40")}
-        {renderSection("pontosAtencao", "Pontos de Atenção", "col-span-2 row-span-2 col-start-4 row-start-5 h-40")}
-        {renderSection("previsao2026", "Previsão para 2026", "col-span-3 row-span-2 col-start-1 row-start-5")}
+      <div className="grid grid-cols-5 grid-rows-6 gap-4 rounded-lg shadow-md p-6 w-full max-w-6xl bg-[#f5f5f5ee] dark:bg-[#f5f5f5]">
+        {renderSection("conclusao", "Conclusão", "col-span-3 row-span-4 h-80 text-black")}
+        {renderSection("pontosPositivos", "Pontos Positivos", "col-span-2 row-span-2 col-start-4 h-40 text-black")}
+        {renderSection("pontosNegativos", "Pontos Negativos", "col-span-2 row-span-2 col-start-4 row-start-3 h-40 text-black")}
+        {renderSection("pontosAtencao", "Pontos de Atenção", "col-span-2 row-span-2 col-start-4 row-start-5 h-40 text-black")}
+        {renderSection("previsao2026", "Previsão para 2026", "col-span-3 row-span-2 col-start-1 row-start-5 text-black")}
       </div>
     </>
   );
