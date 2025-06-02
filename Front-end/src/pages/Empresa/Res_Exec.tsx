@@ -104,12 +104,25 @@ const Resumo_Exec = () => {
     });
   };
 
+  
+  const testSupabase = async () => {
+  try {
+    const { data, error } = await supabase.from("resumo_exec").select("*");
+    if (error) throw error;
+    console.log("Conexão bem-sucedida, dados:", data);
+  } catch (error) {
+    console.error("Erro ao conectar ao Supabase:", error);
+  }
+};
+
+testSupabase();
+
   const renderSection = (
     section: SectionKey,
     title: string,
     className: string
   ) => (
-    <div key={section} className={`p-4 rounded border border-gray-500 ${className} ${isDarkMode ? "bg-[#f5f5f5ee]text-black" : "bg-zinc-100 text-black"}`}>
+    <div key={section} className={`p-4 rounded border border-gray-300 ${className} ${isDarkMode ? "bg-[#f5f5f5ee]text-black" : "bg-zinc-100 text-black"}`}>
       <div className="flex justify-between items-center mb-2">
         <h4 className="text-lg font-semibold">{title}</h4>
         {isAdmin && (
