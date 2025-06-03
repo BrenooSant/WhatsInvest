@@ -35,8 +35,7 @@ function chunkArray<T>(arr: T[], size: number): T[][] {
 
 function calculateDividendYield(dividends: Dividend[], price: number | null) {
   if (!Array.isArray(dividends) || !price) return 0;
-  const oneYearAgo = new Date();
-  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+  const oneYearAgo = new Date("2024-03-12"); // Início em 12/03/2024 para incluir 18/03/2024
 
   let totalDividends = 0;
   for (const d of dividends) {
@@ -51,7 +50,9 @@ function calculateDividendYield(dividends: Dividend[], price: number | null) {
       }
     }
   }
-  return totalDividends > 0 ? (totalDividends / price) * 100 : 0;
+  const dy = totalDividends > 0 ? (totalDividends / price) * 100 : 0;
+    console.log(`DY Calculado: Total Dividendos = ${totalDividends}, Preço = ${price}, DY = ${dy.toFixed(2)}%`);
+  return dy;
 }
 
 export default function EmpresaLista() {
