@@ -3,29 +3,26 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useTheme } from "../../ThemeContext";
+import { debounce } from "lodash";
+
+interface Dividend {
+  paymentDate?: string;
+  rate: number;
+}
 
 interface EmpresaData {
   nome: string;
   ticker: string;
-  preco: number;
-  pl: number;
-  roe: number;
-  dy: number;
-  ps: number;
-  variacao: number;
+  preco: number | null;
+  pl: number | null;
+  roe: number | null;
+  dy: number | null;
+  ps: number | null;
+  variacao: number | null;
 }
 
 const BRAPI_TOKEN = import.meta.env.VITE_BRAPI_TOKEN;
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
-
-const TICKERS: string[] = [
-  "VALE3",
-  "PETR3",
-  "RRRP3",
-  "TTEN3"
-];
-
-
+const TICKERS: string[] = ["VALE3", "PETR3", "RRRP3", "TTEN3"];
 const BATCH_SIZE = 35;
 
 function chunkArray<T>(arr: T[], size: number): T[][] {
@@ -36,16 +33,20 @@ function chunkArray<T>(arr: T[], size: number): T[][] {
   return result;
 }
 
-function calculateDividendYield(dividends: any[], price: number) {
-  if (!dividends || price === 0) return 0;
+function calculateDividendYield(dividends: Dividend[], price: number | null) {
+  if (!Array.isArray(dividends) || !price) return 0;
   const oneYearAgo = new Date();
   oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
 
   let totalDividends = 0;
   for (const d of dividends) {
-    if (d.paymentDate) {
+    if (d.paymentDate && typeof d.rate === "number") {
       const paymentDate = new Date(d.paymentDate);
-      if (paymentDate >= oneYearAgo && paymentDate <= new Date()) {
+      if (
+        !isNaN(paymentDate.getTime()) &&
+        paymentDate >= oneYearAgo &&
+        paymentDate <= new Date()
+      ) {
         totalDividends += d.rate;
       }
     }
@@ -67,227 +68,264 @@ export default function EmpresaLista() {
     let mounted = true;
 
     async function fetchBatch(batch: string[]): Promise<EmpresaData[]> {
+      if (!BRAPI_TOKEN) {
+        console.error("BRAPI_TOKEN não configurado.");
+        return [];
+      }
       try {
         const requests = batch.map(async (ticker) => {
           try {
             const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
             const res = await axios.get(url, { timeout: 10000 });
-            
+
             if (!res.data?.results?.[0]) {
               console.warn(`Nenhum resultado para o ticker ${ticker}`);
               return null;
             }
-            
-          const result = res.data.results[0];
-          const financial = result.financialData || {};
-          
-          const marketCap = result.marketCap;
-          const totalRevenue = financial.totalRevenue;
-          const ps = marketCap && totalRevenue ? marketCap / totalRevenue : 0;
 
-          const roeRaw = financial.returnOnEquity;
-          const roe = roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : 0;
+            const result = res.data.results[0];
+            const financial = result.financialData || {};
 
-          const keyStats = result.defaultKeyStatistics || {};
-          const eps = keyStats.trailingEps;
-          const price = result.regularMarketPrice ?? result.financial.currentPrice ?? null;
-          const pl = eps && eps !== 0 ? price / eps : 0;
+            const marketCap = result.marketCap;
+            const totalRevenue = financial.totalRevenue;
+            const ps = marketCap && totalRevenue ? marketCap / totalRevenue : null;
 
-          const dividends = result.dividendsData?.cashDividends || [];
-          const dy = calculateDividendYield(dividends, price);
+            const roeRaw = financial.returnOnEquity;
+            const roe =
+              roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : null;
 
-          return {
-            nome: result.longName || result.shortName || result.symbol,
-            ticker: result.symbol,
-            preco: price,
-            pl,
-            roe,
-            dy,
-            ps,
-            variacao: result.regularMarketChangePercent ?? 0,
-          } as EmpresaData;
-        } catch (err) {
-          console.error(`Erro ao carregar ticker ${ticker}:`, err);
-          return null;
-        }
-      });
+            const keyStats = result.defaultKeyStatistics || {};
+            const eps = keyStats.trailingEps;
+            const price =
+              result.regularMarketPrice ?? financial.currentPrice ?? null;
+            const pl = eps && eps !== 0 && price ? price / eps : null;
 
-      const dados = await Promise.all(requests);
-      return dados.filter((d): d is EmpresaData => d !== null);
-    } catch (error) {
-      console.error("Erro no fetchBatch:", error);
-      return [];
+            const dividends = result.dividendsData?.cashDividends || [];
+            const dy = calculateDividendYield(dividends, price);
+
+            return {
+              nome: result.longName || result.shortName || result.symbol,
+              ticker: result.symbol,
+              preco: price,
+              pl,
+              roe,
+              dy,
+              ps,
+              variacao: result.regularMarketChangePercent ?? null,
+            } as EmpresaData;
+          } catch (err: any) {
+            if (err.response?.status === 429) {
+              console.warn(`Rate limit para ${ticker}. Aguardando...`);
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+              return null;
+            }
+            console.error(`Erro ao carregar ticker ${ticker}:`, err);
+            return null;
+          }
+        });
+
+        const dados = await Promise.all(requests);
+        return dados.filter((d): d is EmpresaData => d !== null);
+      } catch (error) {
+        console.error("Erro no fetchBatch:", error);
+        return [];
+      }
     }
-  }
 
-  async function fetchAll() {
-    if (!mounted) return;
-    
-    setCarregando(true);
-    setErro(null);
-    setEmpresas([]);
-    setEmpresasFiltradas([]);
-    setCarregados(0);
-    
-    try {
-      const batches = chunkArray(TICKERS, BATCH_SIZE);
-      let allEmpresas: EmpresaData[] = [];
+    async function fetchAll() {
+      if (!mounted) return;
 
-      for (let i = 0; i < batches.length; i++) {
-        if (!mounted) break;
-        
-        const batchEmpresas = await fetchBatch(batches[i]);
-        if (!mounted) break;
-        
-        allEmpresas = [...allEmpresas, ...batchEmpresas];
-        
+      setCarregando(true);
+      setErro(null);
+      setEmpresas([]);
+      setEmpresasFiltradas([]);
+      setCarregados(0);
+
+      try {
+        const batches = chunkArray(TICKERS, BATCH_SIZE);
+        let allEmpresas: EmpresaData[] = [];
+
+        for (let i = 0; i < batches.length; i++) {
+          if (!mounted) break;
+
+          const batchEmpresas = await fetchBatch(batches[i]);
+          if (!mounted) break;
+
+          allEmpresas = [...allEmpresas, ...batchEmpresas];
+
+          if (mounted) {
+            setEmpresas(allEmpresas);
+            setEmpresasFiltradas(allEmpresas);
+            setCarregados(allEmpresas.length);
+          }
+
+          if (i < batches.length - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 300));
+          }
+        }
+      } catch (error) {
+        console.error("Erro ao carregar empresas:", error);
         if (mounted) {
-          setEmpresas(allEmpresas);
-          setEmpresasFiltradas(allEmpresas);
-          setCarregados(allEmpresas.length);
+          setErro("Erro ao carregar dados das empresas. Tente recarregar a página.");
         }
-        
-        // Delay entre batches para evitar rate limit
-        if (i < batches.length - 1) {
-          await new Promise(resolve => setTimeout(resolve, 300));
+      } finally {
+        if (mounted) {
+          setCarregando(false);
         }
-      }
-    } catch (error) {
-      console.error("Erro ao carregar empresas:", error);
-      if (mounted) {
-        setErro("Erro ao carregar dados das empresas. Tente recarregar a página.");
-      }
-    } finally {
-      if (mounted) {
-        setCarregando(false);
       }
     }
+
+    fetchAll();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleBusca = debounce((termo: string) => {
+    const filtro = termo.toLowerCase();
+    const filtradas = empresas.filter(
+      (empresa) =>
+        (empresa.nome && empresa.nome.toLowerCase().includes(filtro)) ||
+        (empresa.ticker && empresa.ticker.toLowerCase().includes(filtro))
+    );
+    setEmpresasFiltradas(filtradas);
+  }, 300);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setBusca(e.target.value);
+    handleBusca(e.target.value);
+  };
+
+  const getColorClass = (
+    valor: number | null,
+    metric: "pl" | "roe" | "dy" | "ps" | "variacao"
+  ) => {
+    if (valor === null) return "";
+    if (metric === "variacao" || metric === "roe" || metric === "dy") {
+      return valor > 0 ? "text-green-500" : "text-red-600";
+    }
+    if (metric === "pl") {
+      return valor > 0 && valor < 30 ? "text-green-500" : "text-red-600";
+    }
+    if (metric === "ps") {
+      return valor > 0 && valor < 10 ? "text-green-500" : "text-red-600";
+    }
+    return "";
+  };
+
+  const formatValor = (valor: number | null, isPercent = false) => {
+    if (valor === null) return "N/A";
+    return isPercent
+      ? `${valor.toFixed(2).replace(".", ",")}%`
+      : valor.toFixed(2).replace(".", ",");
+  };
+
+  if (erro) {
+    return (
+      <div
+        className={`flex flex-col items-center justify-center min-h-screen ${
+          isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-black"
+        }`}
+      >
+        <p className="text-red-500 text-center max-w-md">{erro}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className={`mt-4 px-4 py-2 rounded ${
+            isDarkMode ? "bg-[#00FF51] text-white" : "bg-green-500 text-white"
+          }`}
+        >
+          Recarregar Página
+        </button>
+      </div>
+    );
   }
 
-  fetchAll();
-
-  return () => {
-    mounted = false;
-  };
-}, []);
-
-const handleBusca = (termo: string) => {
-  const filtro = termo.toLowerCase();
-  const filtradas = empresas.filter(
-    (empresa) =>
-      (empresa.nome && empresa.nome.toLowerCase().includes(filtro)) || 
-      (empresa.ticker && empresa.ticker.toLowerCase().includes(filtro))
-  );
-  setEmpresasFiltradas(filtradas);
-};
-
-const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-  setBusca(e.target.value);
-  handleBusca(e.target.value);
-};
-
-const getColorClass = (valor: number | null, isPercent = false) => {
-  if (valor === null) return "";
-  if (isPercent) return valor > 0 ? "text-green-500" : "text-red-600";
-  return valor > 0 && valor < 50 ? "text-green-500" : "text-red-600";
-};
-
-const formatValor = (valor: number | null, isPercent = false) => {
-  if (valor === null) return "N/A";
-  return isPercent ? 
-    `${valor.toFixed(2).replace(".", ",")}%` : 
-    valor.toFixed(2).replace(".", ",");
-};
-
-if (erro) {
-  return (
-    <div className={`flex flex-col items-center justify-center min-h-screen ${
-      isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-black"
-    }`}>
-      <p className="text-red-500 text-center max-w-md">{erro}</p>
-      <button 
-        onClick={() => window.location.reload()}
-        className={`mt-4 px-4 py-2 rounded ${
-          isDarkMode ? "bg-[#00FF51] text-white" : "bg-green-500 text-white"
+  if (carregando) {
+    return (
+      <div
+        className={`flex flex-col items-center justify-center min-h-screen ${
+          isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-black"
         }`}
       >
-        Recarregar Página
-      </button>
-    </div>
-  );
-}
+        <p>Carregando dados... {carregados} de {TICKERS.length}</p>
+        <progress
+          className="w-96 h-3 mt-2"
+          max={TICKERS.length}
+          value={carregados}
+          aria-label={`Carregando ${carregados} de ${TICKERS.length} empresas`}
+        ></progress>
+        <p className="mt-2 text-sm text-gray-500">
+          Isso pode levar alguns segundos devido ao grande número de empresas
+        </p>
+      </div>
+    );
+  }
 
-if (carregando) {
-  return (
-    <div className={`flex flex-col items-center justify-center min-h-screen ${
-      isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-black"
-    }`}>
-      <p>Carregando dados... {carregados} de {TICKERS.length}</p>
-      <progress
-        className="w-96 h-3 mt-2"
-        max={TICKERS.length}
-        value={carregados}
-      ></progress>
-      <p className="mt-2 text-sm text-gray-500">
-        Isso pode levar alguns segundos devido ao grande número de empresas
-      </p>
-    </div>
-  );
-}
-
-if (empresas.length === 0 && !carregando) {
-  return (
-    <div className={`flex flex-col items-center justify-center min-h-screen ${
-      isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-black"
-    }`}>
-      <p>Nenhuma empresa foi carregada. Pode ser um problema temporário.</p>
-      <button 
-        onClick={() => window.location.reload()}
-        className={`mt-4 px-4 py-2 rounded ${
-          isDarkMode ? "bg-[#00FF51] text-white" : "bg-green-500 text-white"
+  if (empresas.length === 0 && !carregando) {
+    return (
+      <div
+        className={`flex flex-col items-center justify-center min-h-screen ${
+          isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-black"
         }`}
       >
-        Tentar Novamente
-      </button>
-    </div>
-  );
-}
+        <p>Nenhuma empresa foi carregada. Pode ser um problema temporário.</p>
+        <button
+          onClick={() => window.location.reload()}
+          className={`mt-4 px-4 py-2 rounded ${
+            isDarkMode ? "bg-[#00FF51] text-white" : "bg-green-500 text-white"
+          }`}
+        >
+          Tentar Novamente
+        </button>
+      </div>
+    );
+  }
 
-if (empresasFiltradas.length === 0 && busca) {
-  return (
-    <div className={`min-h-screen pt-0 ${isDarkMode ? "bg-[#01221B]" : "bg-[#f5f5f5]"}`}>
-      <div className="container mx-auto px-4 sm:px-8 lg:px-20">
-        <div className="flex items-center justify-center mb-9">
-          <input
-            type="text"
-            placeholder="Procurar Empresa"
-            value={busca}
-            onChange={handleInputChange}
-            className={`w-full max-w-5xl px-4 py-2 border rounded-full focus:outline-none ${
-              isDarkMode
-                ? "bg-[#27413c7f] border-[#EDFDFD] text-white"
-                : "border-gray-400 bg-white text-black"
-            }`}
-          />
-        </div>
-        <div className="flex flex-col items-center justify-center">
-          <p className="text-lg mb-4">Nenhuma empresa encontrada para "{busca}"</p>
-          <button 
-            onClick={() => setBusca("")}
-            className={`px-4 py-2 rounded ${
-              isDarkMode ? "bg-[#00FF51] text-white" : "bg-green-500 text-white"
-            }`}
-          >
-            Limpar Busca
-          </button>
+  if (empresasFiltradas.length === 0 && busca) {
+    return (
+      <div
+        className={`min-h-screen pt-0 ${
+          isDarkMode ? "bg-[#01221B]" : "bg-[#f5f5f5]"
+        }`}
+      >
+        <div className="container mx-auto px-4 sm:px-8 lg:px-20">
+          <div className="flex items-center justify-center mb-9">
+            <input
+              type="text"
+              placeholder="Procurar Empresa"
+              value={busca}
+              onChange={handleInputChange}
+              aria-label="Procurar por nome ou ticker da empresa"
+              className={`w-full max-w-5xl px-4 py-2 border rounded-full focus:outline-none ${
+                isDarkMode
+                  ? "bg-[#27413c7f] border-[#EDFDFD] text-white"
+                  : "border-gray-400 bg-white text-black"
+              }`}
+            />
+          </div>
+          <div className="flex flex-col items-center justify-center">
+            <p className="text-lg mb-4">Nenhuma empresa encontrada para "{busca}"</p>
+            <button
+              onClick={() => setBusca("")}
+              className={`px-4 py-2 rounded ${
+                isDarkMode ? "bg-[#00FF51] text-white" : "bg-green-500 text-white"
+              }`}
+            >
+              Limpar Busca
+            </button>
+          </div>
         </div>
       </div>
-    </div>
-  );
-}
+    );
+  }
 
-return (
-  <div className={`min-h-screen pt-0 ${isDarkMode ? "bg-[#01221B]" : "bg-[#f5f5f5]"}`}>
+  return (
+  <div
+    className={`min-h-screen pt-0 ${
+      isDarkMode ? "bg-[#01221B]" : "bg-[#f5f5f5]"
+    }`}
+  >
     <div className="container mx-auto px-4 sm:px-8 lg:px-20">
       <div className="flex items-center justify-center mb-9">
         <input
@@ -295,6 +333,7 @@ return (
           placeholder="Procurar Empresa"
           value={busca}
           onChange={handleInputChange}
+          aria-label="Procurar por nome ou ticker da empresa"
           className={`w-full max-w-5xl px-4 py-2 border rounded-full focus:outline-none ${
             isDarkMode
               ? "bg-[#27413c7f] border-[#EDFDFD] text-white"
@@ -304,9 +343,8 @@ return (
       </div>
 
       <div className="mb-4 flex justify-between items-center">
-  
         {busca && (
-          <button 
+          <button
             onClick={() => setBusca("")}
             className={`text-sm px-3 py-1 rounded ${
               isDarkMode ? "bg-[#27413c] text-[#D6EFCD]" : "bg-gray-200 text-gray-700"
@@ -319,28 +357,36 @@ return (
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4 justify-center place-items-center">
         {empresasFiltradas.map((empresa) => {
-          const precoColor = empresa.variacao >= 0 ? "text-green-600" : "text-red-600";
-          const chevronIcon =
-            empresa.variacao >= 0 ? (
-              <ChevronUp size={20} className={precoColor} />
-            ) : (
-              <ChevronDown size={20} className={precoColor} />
-            );
+        const precoColor =
+          empresa.variacao !== null && empresa.variacao >= 0
+          ? "text-green-600"
+          : "text-red-600";
+        const chevronIcon =
+          empresa.variacao !== null && empresa.variacao >= 0 ? (
+          <ChevronUp size={20} className={precoColor} />
+          ) : (
+          <ChevronDown size={20} className={precoColor} />
+        );
 
           return (
             <div
               key={empresa.ticker}
               onClick={() => navigate(`/empresa/${empresa.ticker}`)}
-              className={` border rounded-2xl p-6 shadow-sm w-full max-w-[500px] h-[180px] ${
+              onKeyPress={(e) =>
+                e.key === "Enter" && navigate(`/empresa/${empresa.ticker}`)
+              }
+              role="button"
+              tabIndex={0}
+              className={`border rounded-2xl p-6 shadow-sm w-full max-w-[500px] h-[180px] ${
                 isDarkMode
-                  ? "border-[#EDFDFD] bg-gradient-to-tl from-[#26a48b7f] to-[#27413cbd] text-white hover:from-[none] hover:to-[none]"
-                  : "border-gray-400 bg-white text-black hover:bg-gray-50"
+                  ? "border-[#EDFDFD] bg-[#1d2e20] text-white hover:from-none hover:to-none"
+                  : "border-gray-400 bg-white text-black hover:bg-gray-100"
               }`}
             >
               <div className="flex justify-between items-start mb-2 ml-2">
                 <div className="max-w-[70%]">
                   <h2
-                    className={`text-xl font-medium leading-tight truncate ${
+                    className={`text-lg font-medium leading-tight truncate ${
                       isDarkMode ? "text-[#D6EFCD]" : "text-black"
                     }`}
                     title={empresa.nome}
@@ -363,46 +409,58 @@ return (
                 </div>
               </div>
 
-              <hr className={`my-4 ${isDarkMode ? "border-[#EDFDFD]" : "border-gray-200"}`} />
+              <hr
+                className={`my-4 ${
+                  isDarkMode ? "border-[#EDFDFD]" : "border-gray-200"
+                }`}
+              />
 
               <div className="grid grid-cols-4 gap-2 text-center text-sm">
                 <div>
-                  <p className={`font-bold ${
-                    isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
-                  } mb-1`}>
+                  <p
+                    className={`font-bold mb-1 ${
+                      isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
+                    }`}
+                  >
                     P/L
                   </p>
-                  <p className={getColorClass(empresa.pl)}>
+                  <p className={getColorClass(empresa.pl, "pl")}>
                     {formatValor(empresa.pl)}
                   </p>
                 </div>
                 <div>
-                  <p className={`font-bold ${
-                    isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
-                  } mb-1`}>
+                  <p
+                    className={`font-bold mb-1 ${
+                      isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
+                    }`}
+                  >
                     ROE
                   </p>
-                  <p className={getColorClass(empresa.roe, true)}>
+                  <p className={getColorClass(empresa.roe, "roe")}>
                     {formatValor(empresa.roe, true)}
                   </p>
                 </div>
                 <div>
-                  <p className={`font-bold ${
-                    isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
-                  } mb-1`}>
+                  <p
+                    className={`font-bold mb-1 ${
+                      isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
+                    }`}
+                  >
                     DY
                   </p>
-                  <p className={getColorClass(empresa.dy, true)}>
+                  <p className={getColorClass(empresa.dy, "dy")}>
                     {formatValor(empresa.dy, true)}
                   </p>
                 </div>
                 <div>
-                  <p className={`font-bold ${
-                    isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
-                  } mb-1`}>
-                    P/VP
+                  <p
+                    className={`font-bold mb-1 ${
+                      isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
+                    }`}
+                  >
+                    P/S
                   </p>
-                  <p className={getColorClass(empresa.ps)}>
+                  <p className={getColorClass(empresa.ps, "ps")}>
                     {formatValor(empresa.ps)}
                   </p>
                 </div>
@@ -413,5 +471,4 @@ return (
       </div>
     </div>
   </div>
-);
-}
+);}
