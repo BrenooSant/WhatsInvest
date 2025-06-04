@@ -6,15 +6,20 @@ import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend 
 import { useTheme } from "../../ThemeContext";
 import Resumo_Exec from "./Res_Exec";
 
+interface Dividend {
+  paymentDate?: string;
+  rate: number;
+}
+
 interface EmpresaData {
   nome: string;
   ticker: string;
   preco: number;
   variacao: number;
-  roe: number;
-  dy: number;
-  pl: number;
-  ps: number;
+  roe: number | null;
+  dy: number | null;
+  pl: number | null;
+  ps: number | null;
   logoUrl?: string;
 }
 
@@ -28,11 +33,27 @@ interface FinancialData {
 const BRAPI_TOKEN = "nRWJbH5Bp5SGETJjtpSrNi";
 const BACKEND_URL = "http://127.0.0.1:8000";
 
-const calculateDividendYield = (dividends: any[], price: number): number => {
-  if (!dividends || !Array.isArray(dividends) || price === 0) return 0;
-  const totalDividends = dividends.reduce((sum, dividend) => sum + (dividend.amount || 0), 0);
-  return (totalDividends / price) * 100 || 0;
-};
+function calculateDividendYield(dividends: Dividend[], price: number | null) {
+  if (!Array.isArray(dividends) || !price) return 0;
+  const oneYearAgo = new Date("2024-03-12");
+
+  let totalDividends = 0;
+  for (const d of dividends) {
+    if (d.paymentDate && typeof d.rate === "number") {
+      const paymentDate = new Date(d.paymentDate);
+      if (
+        !isNaN(paymentDate.getTime()) &&
+        paymentDate >= oneYearAgo &&
+        paymentDate <= new Date()
+      ) {
+        totalDividends += d.rate;
+      }
+    }
+  }
+  const dy = totalDividends > 0 ? (totalDividends / price) * 100 : 0;
+    console.log(`DY Calculado: Total Dividendos = ${totalDividends}, Preço = ${price}, DY = ${dy.toFixed(2)}%`);
+  return dy;
+}
 
 const EmpresaDetalhesPage: React.FC = () => {
   const { ticker } = useParams<{ ticker: string }>();
@@ -96,18 +117,31 @@ const EmpresaDetalhesPage: React.FC = () => {
         
         const result = response.data.results[0];
         const financial = result.financialData || {};
-        const price = result.regularMarketPrice ?? result.financial.currentPrice ?? null;
+        const keyStats = result.defaultKeyStatistics || {};
+        const price = result.regularMarketPrice ?? financial.currentPrice ?? null;
 
-        
+        const eps = keyStats.trailingEps;
+        const pl = eps && eps !== 0 && price ? price / eps : null;
+
+        const marketCap = result.marketCap;
+        const totalRevenue = financial.totalRevenue;
+        const ps = marketCap && totalRevenue ? marketCap / totalRevenue : null;
+
+        const roeRaw = financial.returnOnEquity;
+        const roe = roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : null;
+
+        const dividends = result.dividendsData?.cashDividends || [];
+        const dy = calculateDividendYield(dividends, price);
+
         const empresaData: EmpresaData = {
           nome: result.longName || result.shortName || result.symbol || "Nome não disponível",
           ticker: result.symbol || ticker,
-          preco: price,
+          preco: price ?? 0,
           variacao: result.regularMarketChangePercent ?? 0,
-          pl: financial.priceToEarnings !== undefined ? financial.priceToEarnings : 0,
-          roe: financial.returnOnEquity !== undefined ? financial.returnOnEquity * 100 : 0,
-          dy: calculateDividendYield(result.dividendsData?.cashDividends || [], price),
-          ps: financial.priceToSales !== undefined ? financial.priceToSales : 0,
+          pl,
+          roe,
+          dy,
+          ps,
           logoUrl: result.logoUrl || result.logourl || result.logo || undefined,
         };
         
@@ -268,7 +302,7 @@ const EmpresaDetalhesPage: React.FC = () => {
             { nome: "P/L", valor: empresa.pl, unit: "" },
             { nome: "ROE", valor: empresa.roe, unit: "%" },
             { nome: "DY", valor: empresa.dy, unit: "%" },
-            { nome: "P/VP", valor: empresa.ps, unit: "" },
+            { nome: "P/S", valor: empresa.ps, unit: "" },
           ].map(({ nome, valor, unit }) => (
             <div key={nome} className="flex flex-col items-center">
               <p className={`uppercase text-sm font-bold ${
@@ -451,7 +485,7 @@ const EmpresaDetalhesPage: React.FC = () => {
           </p>
         </div>  
       )}
-      <Resumo_Exec/>
+      <Resumo_Exec />
     </div>
   );
 };
