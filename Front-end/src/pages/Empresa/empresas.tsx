@@ -51,7 +51,8 @@ function calculateDividendYield(dividends: Dividend[], price: number | null) {
     }
   }
   const dy = totalDividends > 0 ? (totalDividends / price) * 100 : 0;
-    console.log(`DY Calculado: Total Dividendos = ${totalDividends}, Preço = ${price}, DY = ${dy.toFixed(2)}%`);
+  
+  console.log(`DY Calculado: Total Dividendos = ${totalDividends}, Preço = ${price}, DY = ${dy.toFixed(2)}%`);
   return dy;
 }
 

@@ -1,5 +1,10 @@
 html {
     scroll-behavior: smooth;
      font-family: 'Poppins', sans-serif;
+         box-shadow: none !important;
+
   }
   
+  .flex-none {
+  box-shadow: none !important;
+}
