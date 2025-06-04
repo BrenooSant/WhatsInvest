@@ -13,3 +13,6 @@
     animation-play-state: paused;
   }
   
+  .flex-none {
+  box-shadow: none !important;
+}
