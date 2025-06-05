@@ -357,7 +357,7 @@ export default function EmpresaLista() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4 justify-center place-items-center">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-y-14 justify-center place-items-center">
         {empresasFiltradas.map((empresa) => {
         const precoColor =
           empresa.variacao !== null && empresa.variacao >= 0
@@ -379,10 +379,9 @@ export default function EmpresaLista() {
               }
               role="button"
               tabIndex={0}
-              className={`border rounded-2xl p-6 shadow-sm w-full max-w-[500px] h-[180px] ${
+              className={`border rounded-2xl p-8 shadow-sm w-full max-w-[540px] h-[200px] ${
                 isDarkMode
-                  ? "border-[#EDFDFD] bg-[#1d2e20] text-white hover:from-none hover:to-none"
-                  : "border-gray-400 bg-white text-black hover:bg-gray-100"
+                  ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white border-gray-300 text-black"
               }`}
             >
               <div className="flex justify-between items-start mb-2 ml-2">
@@ -420,7 +419,7 @@ export default function EmpresaLista() {
               <div className="grid grid-cols-4 gap-2 text-center text-sm">
                 <div>
                   <p
-                    className={`font-bold mb-1 ${
+                    className={`font-bold mt-2 ${
                       isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
                     }`}
                   >
@@ -432,7 +431,7 @@ export default function EmpresaLista() {
                 </div>
                 <div>
                   <p
-                    className={`font-bold mb-1 ${
+                    className={`font-bold mt-2 ${
                       isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
                     }`}
                   >
@@ -444,7 +443,7 @@ export default function EmpresaLista() {
                 </div>
                 <div>
                   <p
-                    className={`font-bold mb-1 ${
+                    className={`font-bold mt-2 ${
                       isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
                     }`}
                   >
@@ -456,7 +455,7 @@ export default function EmpresaLista() {
                 </div>
                 <div>
                   <p
-                    className={`font-bold mb-1 ${
+                    className={`font-bold mt-2 ${
                       isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
                     }`}
                   >

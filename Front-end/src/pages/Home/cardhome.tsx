@@ -218,7 +218,7 @@ const Cardhome: React.FC = () => {
               return (
                 <div
                   key={i}
-                  className={`flex-none w-[220px] sm:w-[250px] h-[280px] sm:h-[300px] flex flex-col justify-between rounded-lg p-4 sm:p-6 text-center border-l-4 ${
+                  className={`flex-none w-[220px] sm:w-[250px] h-[280px] sm:h-[300px] flex flex-col justify-between rounded-lg p-4 sm:p-6 text-center border border-gray-400 ${
                     isDarkMode ? "bg-[#27413c7f] border-[#00FF51] text-white" : "bg-white border-gray-300 text-black"
                   }`}
                   onClick={() => navigate(`/empresa/${empresa.ticker}`)}
