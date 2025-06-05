@@ -24,40 +24,32 @@ interface EmpresaData {
 
 const BRAPI_TOKEN = import.meta.env.VITE_BRAPI_TOKEN;
 
+// Lista fixa de tickers fornecidos
+const TICKERS = ["BMKS3", "AMBP3", "SBSP3", "BAZA3", "EMBR3", "UNIP3", "VALE3", "ORVR3"];
+
 function calculateDividendYield(dividends: Dividend[], price: number | null) {
-  if (!Array.isArray(dividends) || !price) {
-    console.warn(`Dividendos ou preço inválidos: dividends=${JSON.stringify(dividends)}, price=${price}`);
-    return 0;
-  }
-  const oneYearAgo = new Date("2024-03-12");
+  if (!Array.isArray(dividends) || !price) return 0;
+
+  const oneYearAgo = new Date();
+  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1); // Último ano
   const currentDate = new Date();
 
   let totalDividends = 0;
   for (const d of dividends) {
-    if (typeof d.rate === "number") {
-      const date = d.paymentDate || d.lastDatePrior;
-      if (date) {
-        const paymentDate = new Date(date);
-        if (
-          !isNaN(paymentDate.getTime()) &&
-          paymentDate >= oneYearAgo &&
-          paymentDate <= currentDate
-        ) {
-          totalDividends += d.rate;
-        } else {
-          console.warn(`Dividendo fora do intervalo: ${JSON.stringify(d)}`);
-        }
-      } else {
-        console.warn(`Dividendo sem data válida: ${JSON.stringify(d)}`);
-      }
-    } else {
-      console.warn(`Dividendo com rate inválido: ${JSON.stringify(d)}`);
+    const date = d.paymentDate || d.lastDatePrior;
+    const paymentDate = date ? new Date(date) : null;
+    if (
+      typeof d.rate === "number" &&
+      paymentDate &&
+      !isNaN(paymentDate.getTime()) &&
+      paymentDate >= oneYearAgo &&
+      paymentDate <= currentDate
+    ) {
+      totalDividends += d.rate;
     }
   }
-  const dy = totalDividends > 0 ? (totalDividends / price) * 100 : 0;
 
-  console.log(`DY Calculado: Total Dividendos = ${totalDividends}, Preço = ${price}, DY = ${dy.toFixed(2)}%`);
-  return dy;
+  return totalDividends > 0 ? (totalDividends / price) * 100 : 0;
 }
 
 const Cardhome: React.FC = () => {
@@ -70,25 +62,22 @@ const Cardhome: React.FC = () => {
   useEffect(() => {
     async function fetchCompanyData(ticker: string): Promise<EmpresaData | null> {
       if (!BRAPI_TOKEN) {
-        console.error("BRAPI_TOKEN não configurado.");
+        console.error("Token da Brapi não configurado.");
         return null;
       }
       try {
         const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
         const response = await axios.get(url, { timeout: 10000 });
 
-        if (!response.data.results || !response.data.results[0]) {
-          console.warn(`Nenhum resultado para o ticker ${ticker}`);
-          return null;
-        }
+        const result = response.data.results?.[0];
+        if (!result) return null;
 
-        const result = response.data.results[0];
         const financial = result.financialData || {};
         const marketCap = result.marketCap;
         const totalRevenue = financial.totalRevenue;
         const ps = marketCap && totalRevenue ? marketCap / totalRevenue : null;
         const roeRaw = financial.returnOnEquity;
-        const roe = roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : null;
+        const roe = roeRaw != null ? roeRaw * 100 : null;
         const keyStats = result.defaultKeyStatistics || {};
         const eps = keyStats.trailingEps;
         const price = result.regularMarketPrice ?? financial.currentPrice ?? null;
@@ -106,13 +95,8 @@ const Cardhome: React.FC = () => {
           ps,
           variacao: result.regularMarketChangePercent ?? null,
         };
-      } catch (error: any) {
-        if (error.response?.status === 429) {
-          console.warn(`Rate limit para ${ticker}. Aguardando...`);
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-          return null;
-        }
-        console.error(`Erro ao carregar ticker ${ticker}:`, error);
+      } catch (err) {
+        console.error(`Erro ao buscar dados para ${ticker}:`, err);
         return null;
       }
     }
@@ -121,25 +105,18 @@ const Cardhome: React.FC = () => {
       setCarregando(true);
       setError(null);
       try {
-        const url = `https://brapi.dev/api/quote/list?limit=8&modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
-        const response = await axios.get(url, { timeout: 10000 });
-        if (!response.data.stocks || response.data.stocks.length === 0) {
-          throw new Error("Nenhuma empresa encontrada na lista de cotações.");
-        }
-
-        const tickers = response.data.stocks.map((stock: any) => stock.stock);
-        const companyPromises = tickers.map((ticker: string) => fetchCompanyData(ticker));
+        const companyPromises = TICKERS.map((ticker) => fetchCompanyData(ticker));
         const companies = await Promise.all(companyPromises);
-        const validCompanies = companies.filter((company): company is EmpresaData => company !== null);
+        const validCompanies = companies.filter((c): c is EmpresaData => c !== null);
 
-        if (validCompanies.length === 0) {
-          throw new Error("Nenhuma empresa válida retornada da API.");
+        if (validCompanies.length < TICKERS.length) {
+          console.warn(`Apenas ${validCompanies.length} empresas carregadas de ${TICKERS.length} solicitadas.`);
         }
 
         setEmpresas(validCompanies);
-      } catch (error) {
-        console.error("Erro ao buscar empresas recentes:", error);
-        setError("Erro ao carregar dados das empresas. Tente recarregar a página.");
+      } catch (err) {
+        console.error("Erro ao buscar empresas:", err);
+        setError("Erro ao carregar empresas. Tente novamente.");
       } finally {
         setCarregando(false);
       }
@@ -156,12 +133,8 @@ const Cardhome: React.FC = () => {
     if (metric === "variacao" || metric === "roe" || metric === "dy") {
       return valor > 0 ? "text-green-500" : "text-red-600";
     }
-    if (metric === "pl") {
-      return valor > 0 && valor < 30 ? "text-green-500" : "text-red-600";
-    }
-    if (metric === "ps") {
-      return valor > 0 && valor < 10 ? "text-green-500" : "text-red-600";
-    }
+    if (metric === "pl") return valor > 0 && valor < 30 ? "text-green-500" : "text-red-600";
+    if (metric === "ps") return valor > 0 && valor < 10 ? "text-green-500" : "text-red-600";
     return "";
   };
 
@@ -169,7 +142,7 @@ const Cardhome: React.FC = () => {
     if (valor === null) return "N/A";
     return isPercent
       ? `${valor.toFixed(2).replace(".", ",")}%`
-      : valor.toFixed(2).replace(".", ",");
+      : `R$${valor.toFixed(2).replace(".", ",")}`;
   };
 
   if (carregando) {
@@ -203,7 +176,7 @@ const Cardhome: React.FC = () => {
     <section className={`w-full py-6 sm:py-8 ${isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-gray-800"}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <h2 className={`text-xl sm:text-2xl font-semibold mb-6 sm:mb-8 text-center sm:text-left ${isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"}`}>
-          Empresas recentes
+          Maiores cotações
         </h2>
         <div className="overflow-hidden group max-w-[1200px] mx-auto">
           <div className="flex gap-4 sm:gap-6 animate-carousel group-hover:paused">
@@ -222,40 +195,37 @@ const Cardhome: React.FC = () => {
                     isDarkMode ? "bg-[#27413c7f] border-[#00FF51] text-white" : "bg-white border-gray-300 text-black"
                   }`}
                   onClick={() => navigate(`/empresa/${empresa.ticker}`)}
-                  onKeyPress={(e) => e.key === "Enter" && navigate(`/empresa/${empresa.ticker}`)}
                   role="button"
                   tabIndex={0}
                 >
                   <div className="flex-grow">
                     <div className="max-w-[80%] mx-auto">
-                      <h3 className={`text-base sm:text-lg font-semibold leading-snug truncate ${isDarkMode ? "text-[#EBEBEB]" : "text-gray-800"}`} title={empresa.nome}>
+                      <h3 className="text-base sm:text-lg font-semibold leading-snug truncate" title={empresa.nome}>
                         {empresa.nome}
                       </h3>
-                      <p className={`text-xs sm:text-sm mb-3 sm:mb-4 ${isDarkMode ? "text-[#999494]" : "text-gray-600"}`}>
-                        {empresa.ticker}
-                      </p>
+                      <p className="text-xs sm:text-sm mb-3 sm:mb-4 text-gray-600">{empresa.ticker}</p>
                     </div>
                     <div className="flex items-center justify-center gap-1 mb-3 sm:mb-4">
                       <span className={`text-base sm:text-lg font-semibold ${precoColor}`}>
-                        R${formatValor(empresa.preco)}
+                        {formatValor(empresa.preco)}
                       </span>
                       {chevronIcon}
                     </div>
                     <div className="grid grid-cols-2 gap-3 sm:gap-4 text-xs sm:text-sm">
                       <div>
-                        <p className={`font-bold ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>P/L</p>
+                        <p className="font-bold text-gray-600">P/L</p>
                         <p className={getColorClass(empresa.pl, "pl")}>{formatValor(empresa.pl)}</p>
                       </div>
                       <div>
-                        <p className={`font-bold ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>ROE</p>
+                        <p className="font-bold text-gray-600">ROE</p>
                         <p className={getColorClass(empresa.roe, "roe")}>{formatValor(empresa.roe, true)}</p>
                       </div>
                       <div>
-                        <p className={`font-bold ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>DY</p>
+                        <p className="font-bold text-gray-600">DY</p>
                         <p className={getColorClass(empresa.dy, "dy")}>{formatValor(empresa.dy, true)}</p>
                       </div>
                       <div>
-                        <p className={`font-bold ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"}`}>P/S</p>
+                        <p className="font-bold text-gray-600">P/S</p>
                         <p className={getColorClass(empresa.ps, "ps")}>{formatValor(empresa.ps)}</p>
                       </div>
                     </div>
