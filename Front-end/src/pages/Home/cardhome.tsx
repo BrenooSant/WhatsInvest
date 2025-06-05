@@ -6,8 +6,7 @@ import { useTheme } from "../../ThemeContext";
 import "./carousel.css";
 
 interface Dividend {
-  paymentDate?: string | null;
-  lastDatePrior?: string;
+  paymentDate?: string;
   rate: number;
 }
 
@@ -23,106 +22,156 @@ interface EmpresaData {
 }
 
 const BRAPI_TOKEN = import.meta.env.VITE_BRAPI_TOKEN;
-
-// Lista fixa de tickers fornecidos
 const TICKERS = ["BMKS3", "AMBP3", "SBSP3", "BAZA3", "EMBR3", "UNIP3", "VALE3", "ORVR3"];
+
+function chunkArray<T>(arr: T[], size: number): T[][] {
+  const result = [];
+  for (let i = 0; i < arr.length; i += size) {
+    result.push(arr.slice(i, i + size));
+  }
+  return result;
+}
 
 function calculateDividendYield(dividends: Dividend[], price: number | null) {
   if (!Array.isArray(dividends) || !price) return 0;
-
-  const oneYearAgo = new Date();
-  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1); // Último ano
-  const currentDate = new Date();
+  const oneYearAgo = new Date("2024-03-12"); // Data fixa para o exemplo
 
   let totalDividends = 0;
   for (const d of dividends) {
-    const date = d.paymentDate || d.lastDatePrior;
-    const paymentDate = date ? new Date(date) : null;
-    if (
-      typeof d.rate === "number" &&
-      paymentDate &&
-      !isNaN(paymentDate.getTime()) &&
-      paymentDate >= oneYearAgo &&
-      paymentDate <= currentDate
-    ) {
-      totalDividends += d.rate;
+    if (d.paymentDate && typeof d.rate === "number") {
+      const paymentDate = new Date(d.paymentDate);
+      if (
+        !isNaN(paymentDate.getTime()) &&
+        paymentDate >= oneYearAgo &&
+        paymentDate <= new Date()
+      ) {
+        totalDividends += d.rate;
+      }
     }
   }
-
-  return totalDividends > 0 ? (totalDividends / price) * 100 : 0;
+  const dy = totalDividends > 0 ? (totalDividends / price) * 100 : 0;
+  
+  console.log(`DY Calculado: Total Dividendos = ${totalDividends}, Preço = ${price}, DY = ${dy.toFixed(2)}%`);
+  return dy;
 }
 
-const Cardhome: React.FC = () => {
+export default function EmpresaLista() {
   const [empresas, setEmpresas] = useState<EmpresaData[]>([]);
   const [carregando, setCarregando] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [carregados, setCarregados] = useState(0);
   const navigate = useNavigate();
   const { isDarkMode } = useTheme();
 
   useEffect(() => {
-    async function fetchCompanyData(ticker: string): Promise<EmpresaData | null> {
+    let mounted = true;
+
+    async function fetchBatch(batch: string[]): Promise<EmpresaData[]> {
       if (!BRAPI_TOKEN) {
-        console.error("Token da Brapi não configurado.");
-        return null;
+        console.error("BRAPI_TOKEN não configurado.");
+        return [];
       }
       try {
-        const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
-        const response = await axios.get(url, { timeout: 10000 });
+        const requests = batch.map(async (ticker) => {
+          try {
+            const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
+            const res = await axios.get(url, { timeout: 10000 });
 
-        const result = response.data.results?.[0];
-        if (!result) return null;
+            if (!res.data?.results?.[0]) {
+              console.warn(`Nenhum resultado para o ticker ${ticker}`);
+              return null;
+            }
 
-        const financial = result.financialData || {};
-        const marketCap = result.marketCap;
-        const totalRevenue = financial.totalRevenue;
-        const ps = marketCap && totalRevenue ? marketCap / totalRevenue : null;
-        const roeRaw = financial.returnOnEquity;
-        const roe = roeRaw != null ? roeRaw * 100 : null;
-        const keyStats = result.defaultKeyStatistics || {};
-        const eps = keyStats.trailingEps;
-        const price = result.regularMarketPrice ?? financial.currentPrice ?? null;
-        const pl = eps && eps !== 0 && price ? price / eps : null;
-        const dividends = result.dividendsData?.cashDividends || [];
-        const dy = calculateDividendYield(dividends, price);
+            const result = res.data.results[0];
+            const financial = result.financialData || {};
 
-        return {
-          nome: result.longName || result.shortName || result.symbol || "Nome não disponível",
-          ticker: result.symbol || ticker,
-          preco: price,
-          pl,
-          roe,
-          dy,
-          ps,
-          variacao: result.regularMarketChangePercent ?? null,
-        };
-      } catch (err) {
-        console.error(`Erro ao buscar dados para ${ticker}:`, err);
-        return null;
+            const marketCap = result.marketCap;
+            const totalRevenue = financial.totalRevenue;
+            const ps = marketCap && totalRevenue ? marketCap / totalRevenue : null;
+
+            const roeRaw = financial.returnOnEquity;
+            const roe =
+              roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : null;
+
+            const keyStats = result.defaultKeyStatistics || {};
+            const eps = keyStats.trailingEps;
+            const price =
+              result.regularMarketPrice ?? financial.currentPrice ?? null;
+            const pl = eps && eps !== 0 && price ? price / eps : null;
+
+            const dividends = result.dividendsData?.cashDividends || [];
+            const dy = calculateDividendYield(dividends, price);
+
+            return {
+              nome: result.longName || result.shortName || result.symbol,
+              ticker: result.symbol,
+              preco: price,
+              pl,
+              roe,
+              dy,
+              ps,
+              variacao: result.regularMarketChangePercent ?? null,
+            } as EmpresaData;
+          } catch (err: any) {
+            if (err.response?.status === 429) {
+              console.warn(`Rate limit para ${ticker}. Aguardando...`);
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+              return null;
+            }
+            console.error(`Erro ao carregar ticker ${ticker}:`, err);
+            return null;
+          }
+        });
+
+        const dados = await Promise.all(requests);
+        return dados.filter((d): d is EmpresaData => d !== null);
+      } catch (error) {
+        console.error("Erro no fetchBatch:", error);
+        return [];
       }
     }
 
-    async function fetchRecentCompanies() {
+    async function fetchAll() {
+      if (!mounted) return;
+
       setCarregando(true);
-      setError(null);
+      setErro(null);
+      setEmpresas([]);
+      setCarregados(0);
+
       try {
-        const companyPromises = TICKERS.map((ticker) => fetchCompanyData(ticker));
-        const companies = await Promise.all(companyPromises);
-        const validCompanies = companies.filter((c): c is EmpresaData => c !== null);
+        let allEmpresas: EmpresaData[] = [];
 
-        if (validCompanies.length < TICKERS.length) {
-          console.warn(`Apenas ${validCompanies.length} empresas carregadas de ${TICKERS.length} solicitadas.`);
+        const batches = chunkArray(TICKERS, 2);
+
+        for (const batch of batches) {
+          const batchData = await fetchBatch(batch);
+          allEmpresas = [...allEmpresas, ...batchData];
+          if (!mounted) break;
+
+          setEmpresas(allEmpresas);
+          setCarregados(allEmpresas.length);
+
+          // Pequena pausa para evitar rate limit
+          await new Promise((resolve) => setTimeout(resolve, 500));
         }
-
-        setEmpresas(validCompanies);
-      } catch (err) {
-        console.error("Erro ao buscar empresas:", err);
-        setError("Erro ao carregar empresas. Tente novamente.");
+      } catch (error) {
+        console.error("Erro ao carregar empresas:", error);
+        if (mounted) {
+          setErro("Erro ao carregar dados das empresas. Tente recarregar a página.");
+        }
       } finally {
-        setCarregando(false);
+        if (mounted) {
+          setCarregando(false);
+        }
       }
     }
 
-    fetchRecentCompanies();
+    fetchAll();
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const getColorClass = (
@@ -133,8 +182,12 @@ const Cardhome: React.FC = () => {
     if (metric === "variacao" || metric === "roe" || metric === "dy") {
       return valor > 0 ? "text-green-500" : "text-red-600";
     }
-    if (metric === "pl") return valor > 0 && valor < 30 ? "text-green-500" : "text-red-600";
-    if (metric === "ps") return valor > 0 && valor < 10 ? "text-green-500" : "text-red-600";
+    if (metric === "pl") {
+      return valor > 0 && valor < 30 ? "text-green-500" : "text-red-600";
+    }
+    if (metric === "ps") {
+      return valor > 0 && valor < 10 ? "text-green-500" : "text-red-600";
+    }
     return "";
   };
 
@@ -142,35 +195,8 @@ const Cardhome: React.FC = () => {
     if (valor === null) return "N/A";
     return isPercent
       ? `${valor.toFixed(2).replace(".", ",")}%`
-      : `R$${valor.toFixed(2).replace(".", ",")}`;
+      : valor.toFixed(2).replace(".", ",");
   };
-
-  if (carregando) {
-    return (
-      <section className={`w-full py-6 sm:py-8 ${isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-gray-800"}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center">
-          <p>Carregando dados...</p>
-          <progress className="w-96 h-3 mt-2" max={8} value={empresas.length}></progress>
-        </div>
-      </section>
-    );
-  }
-
-  if (error || empresas.length === 0) {
-    return (
-      <section className={`w-full py-6 sm:py-8 ${isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-gray-800"}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center">
-          <p className="text-lg text-red-600">{error || "Nenhuma empresa encontrada."}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className={`mt-4 px-4 py-2 rounded ${isDarkMode ? "bg-[#00FF51] text-white" : "bg-green-500 text-white"}`}
-          >
-            Tentar Novamente
-          </button>
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section className={`w-full py-6 sm:py-8 ${isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-gray-800"}`}>
@@ -178,6 +204,12 @@ const Cardhome: React.FC = () => {
         <h2 className={`text-xl sm:text-2xl font-semibold mb-6 sm:mb-8 text-center sm:text-left ${isDarkMode ? "text-[#FFFFFF]" : "text-gray-800"}`}>
           Maiores cotações
         </h2>
+        {carregando && (
+          <p className="text-center mb-4">Carregando dados...</p>
+        )}
+        {erro && (
+          <p className="text-center text-red-600 mb-4">{erro}</p>
+        )}
         <div className="overflow-hidden group max-w-[1200px] mx-auto">
           <div className="flex gap-4 sm:gap-6 animate-carousel group-hover:paused">
             {empresas.map((empresa, i) => {
@@ -244,6 +276,4 @@ const Cardhome: React.FC = () => {
       </div>
     </section>
   );
-};
-
-export default Cardhome;
+}
