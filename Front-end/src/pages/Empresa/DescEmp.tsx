@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { ArrowUpRight, ArrowDownRight, Pencil } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { useTheme } from "../../ThemeContext";
 import Resumo_Exec from "./Res_Exec";
@@ -30,31 +30,53 @@ interface FinancialData {
   ROE: number;
 }
 
+interface Indicador {
+  nome: string;
+  valor: number | null;
+  unit: string;
+}
+
 const BRAPI_TOKEN = "TOKEN_FALSO_DE_EXEMPLO";
 const BACKEND_URL = "http://127.0.0.1:8000";
 
-function calculateDividendYield(dividends: Dividend[], price: number | null) {
-  if (!Array.isArray(dividends) || !price) return 0;
-  const oneYearAgo = new Date("2024-03-12"); // Início em 12/03/2024 para incluir 18/03/2024
+export function calculateDividendYield(
+  dividends: Dividend[],
+  price: number
+): number {
+  const periodStart = new Date();
+  periodStart.setMonth(periodStart.getMonth() - 15); // 15 meses atrás
 
-  let totalDividends = 0;
-  for (const d of dividends) {
-    if (d.paymentDate && typeof d.rate === "number") {
-      const paymentDate = new Date(d.paymentDate);
-      if (
-        !isNaN(paymentDate.getTime()) &&
-        paymentDate >= oneYearAgo &&
-        paymentDate <= new Date()
-      ) {
-        totalDividends += d.rate;
-      }
+  const now = new Date();
+
+  const totalDividends = dividends
+    .filter((dividend) => {
+      const paymentDate = new Date(dividend.paymentDate || "");
+      return paymentDate >= periodStart && paymentDate <= now;
+    })
+    .reduce((sum, dividend) => sum + (dividend.rate || 0), 0);
+
+  const dy = (totalDividends / price) * 100;
+
+  // ⬇️ Logs de debug
+  console.log("💡 Debug DY");
+  console.log("📅 Período considerado: ", periodStart.toISOString(), " até ", now.toISOString());
+  console.log("💵 Preço usado:", price);
+  console.log("📊 Total de dividendos no período:", totalDividends);
+  console.log("📈 DY calculado:", dy.toFixed(2), "%");
+
+  console.log("📜 Dividendos considerados:");
+  dividends.forEach((d) => {
+    const paymentDate = new Date(d.paymentDate || "");
+    if (paymentDate >= periodStart && paymentDate <= now) {
+      console.log(`✔️ Incluído: ${d.paymentDate} - R$${d.rate}`);
+    } else {
+      console.log(`❌ Ignorado: ${d.paymentDate} - R$${d.rate}`);
     }
-  }
-  const dy = totalDividends > 0 ? (totalDividends / price) * 100 : 0;
-  
-  console.log(`DY Calculado: Total Dividendos = ${totalDividends}, Preço = ${price}, DY = ${dy.toFixed(2)}%`);
+  });
+
   return dy;
 }
+
 
 
 const EmpresaDetalhesPage: React.FC = () => {
@@ -73,12 +95,24 @@ const EmpresaDetalhesPage: React.FC = () => {
       const rawCnpj = cnpjRes.data.cnpj;
       const cnpj = rawCnpj.replace(/\D/g, "");
       const dadosRes = await axios.get(`${BACKEND_URL}/financials/${cnpj}`);
-      console.log("Dados obtidos:", dadosRes.data);
+      console.log("Dados financeiros obtidos:", dadosRes.data);
       return dadosRes.data;
     } catch (error) {
       console.error("Erro ao buscar dados do backend:", error);
       setErrorDetails("Dados financeiros indisponíveis no momento.");
       return null;
+    }
+  };
+
+  const fetchDividends = async (ticker: string) => {
+    try {
+      const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
+      const response = await axios.get(url, { timeout: 10000 });
+      console.log(`Resposta da API de dividendos para ${ticker}:`, response.data);
+      return response.data.results?.[0]?.cashDividends || response.data.results?.[0]?.dividends || [];
+    } catch (error) {
+      console.error(`Erro ao buscar dividendos para ${ticker}:`, error);
+      return [];
     }
   };
 
@@ -100,27 +134,45 @@ const EmpresaDetalhesPage: React.FC = () => {
       if (!ticker) {
         setEmpresa(null);
         setCarregando(false);
-        setErrorDetails("Nenhum ticker fornecido na URL");
+        setErrorDetails("Nenhum ticker fornecido na URL.");
         return;
       }
-      
+
       setCarregando(true);
       setErrorDetails(null);
-      
+
       try {
-        const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&fundamentals=true&token=${BRAPI_TOKEN}`;
-        const response = await axios.get(url, { timeout: 15000 });
-        
-        console.log("Resposta bruta da API brapi.dev:", response.data);
-        
-        if (!response.data?.results?.[0]) {
-          throw new Error("Ticker não encontrado na API");
+        const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&fundamentals=true&dividends=true&token=${BRAPI_TOKEN}`;
+        let response = await axios.get(url, { timeout: 10000 });
+
+        if (response.status === 429) {
+          console.warn(`Rate limit para ${ticker}. Aguardando...`);
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          response = await axios.get(url, { timeout: 10000 });
         }
-        
+
+        console.log("Resposta bruta da API brapi.dev:", response.data);
+        console.log("Estrutura de dividendsData:", response.data.results?.[0]?.dividendsData);
+
+        if (!response.data?.results?.[0]) {
+          throw new Error("Nenhum resultado para o ticker.");
+        }
+
         const result = response.data.results[0];
         const financial = result.financialData || {};
         const keyStats = result.defaultKeyStatistics || {};
-        const price = result.regularMarketPrice ?? financial.currentPrice ?? null;
+
+        const price = result.regularMarketPrice ?? financial.currentPrice ?? result.price ?? null;
+        console.log("Preço obtido:", {
+          regularMarketPrice: result.regularMarketPrice,
+          currentPrice: financial.currentPrice,
+          price: result.price,
+          finalPrice: price,
+        });
+
+        if (!price || price <= 0) {
+          console.warn(`Preço inválido para ${ticker}: ${price}`);
+        }
 
         const eps = keyStats.trailingEps;
         const pl = eps && eps !== 0 && price ? price / eps : null;
@@ -132,7 +184,15 @@ const EmpresaDetalhesPage: React.FC = () => {
         const roeRaw = financial.returnOnEquity;
         const roe = roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : null;
 
-        const dividends = result.dividendsData?.cashDividends || [];
+        let dividends = result.dividendsData?.cashDividends || result.dividendsData?.dividends || result.dividends || [];
+        console.log("Dividendos recebidos da API principal:", dividends);
+
+        if (dividends.length === 0) {
+          console.warn(`Nenhum dividendo encontrado na API principal para ${ticker}. Tentando endpoint de dividendos...`);
+          dividends = await fetchDividends(ticker);
+          console.log("Dividendos recebidos do endpoint de dividendos:", dividends);
+        }
+
         const dy = calculateDividendYield(dividends, price);
 
         const empresaData: EmpresaData = {
@@ -144,30 +204,21 @@ const EmpresaDetalhesPage: React.FC = () => {
           roe,
           dy,
           ps,
-          logoUrl: result.logoUrl || result.logourl || result.logo || undefined,
+          logoUrl: result.logoUrl || undefined,
         };
-        
+
         console.log("Empresa Data:", empresaData);
         setEmpresa(empresaData);
-        
+
         if (backendAvailable) {
           const dados = await fetchDadosFinanceiros(ticker);
           if (dados) {
             setFinancialData(Array.isArray(dados) ? dados : dados.financials || []);
           }
         }
-        
       } catch (error) {
-        console.error("Erro ao buscar dados da empresa:", error);
-        if (axios.isAxiosError(error)) {
-          if (error.response?.status === 400) {
-            setErrorDetails("Requisição inválida à API. Verifique o ticker ou o formato da solicitação.");
-          } else {
-            setErrorDetails(`Erro na API: ${error.response?.status || 'Desconhecido'} - ${error.message}`);
-          }
-        } else {
-          setErrorDetails(String(error));
-        }
+        console.error("Erro ao carregar ticker:", error);
+        setErrorDetails("Erro ao carregar dados da empresa. Tente recarregar a página.");
         setEmpresa(null);
       } finally {
         setCarregando(false);
@@ -177,15 +228,20 @@ const EmpresaDetalhesPage: React.FC = () => {
     fetchEmpresa();
   }, [ticker, backendAvailable]);
 
-  const getColorClass = (valor: number | null | undefined, isPercent = false) => {
+  const getColorClass = (
+    valor: number | null | undefined,
+    isPercent = false
+  ) => {
     if (valor == null) return "";
     if (isPercent) return valor > 0 ? "text-green-500" : "text-red-600";
     return valor > 0 && valor < 50 ? "text-green-500" : "text-red-600";
   };
 
   const formatValor = (valor: number | null | undefined, isPercent = false) => {
-    if (valor == null || typeof valor !== 'number') return "N/A";
-    return isPercent ? `${valor.toFixed(2).replace(".", ",")}%` : valor.toFixed(2).replace(".", ",");
+    if (valor == null || typeof valor !== "number") return "N/A";
+    return isPercent
+      ? `${valor.toFixed(2).replace(".", ",")}%`
+      : valor.toFixed(2).replace(".", ",");
   };
 
   if (carregando) {
@@ -203,10 +259,8 @@ const EmpresaDetalhesPage: React.FC = () => {
     return (
       <div className={`p-6 text-center min-h-screen ${isDarkMode ? "bg-[#01221B]" : "bg-[#f5f5f5]"}`}>
         <p className="text-lg mb-4">
-          {errorDetails?.includes("Ticker não encontrado") 
+          {errorDetails?.includes("Nenhum resultado para o ticker")
             ? `O ticker ${ticker} não foi encontrado na base de dados.`
-            : errorDetails?.includes("API") || errorDetails?.includes("Requisição inválida")
-            ? "Erro ao conectar com a API de dados financeiros."
             : "Erro ao carregar dados da empresa."}
         </p>
         
@@ -257,7 +311,8 @@ const EmpresaDetalhesPage: React.FC = () => {
 
       <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl flex flex-col space-y-6 ${
         isDarkMode
-          ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white border-gray-300 text-black"
+          ? "bg-[#27413c7f] border border-gray-300 text-white"
+          : "bg-white border-gray-300 text-black"
       }`}>
         <div className="flex flex-col md:flex-row justify-between items-center mb-6">
           <div className="flex items-center space-x-6">
@@ -266,7 +321,10 @@ const EmpresaDetalhesPage: React.FC = () => {
                 src={empresa.logoUrl}
                 alt={`${empresa.nome} Logo`}
                 className="w-20 h-20 rounded-lg object-contain"
-                onError={() => setEmpresa({...empresa, logoUrl: undefined})}
+                onError={(e) => {
+                  console.error(`Erro ao carregar logo para ${ticker}: ${empresa.logoUrl}`);
+                  setEmpresa({...empresa, logoUrl: undefined});
+                }}
               />
             ) : (
               <div className={`w-20 h-20 rounded flex items-center justify-center text-sm ${
@@ -299,12 +357,12 @@ const EmpresaDetalhesPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4">
-          {[
+          {([
             { nome: "P/L", valor: empresa.pl, unit: "" },
             { nome: "ROE", valor: empresa.roe, unit: "%" },
             { nome: "DY", valor: empresa.dy, unit: "%" },
             { nome: "P/S", valor: empresa.ps, unit: "" },
-          ].map(({ nome, valor, unit }) => (
+          ] as Indicador[]).map(({ nome, valor, unit }) => (
             <div key={nome} className="flex flex-col items-center">
               <p className={`uppercase text-sm font-bold ${
                 isDarkMode ? "text-[#fff]" : "text-gray-600"
@@ -325,26 +383,24 @@ const EmpresaDetalhesPage: React.FC = () => {
         </div>
       </div>
       
-        <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
+      <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
         isDarkMode ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white text-black"
-        }`}>
-
+      }`}>
         <h3 className={`text-lg font-semibold mb-8 ${isDarkMode ? "text-[#fff]" : "text-black"}`}>Rentabilidade {empresa.nome}</h3>
         <div className={`flex justify-between text-sm border-b ${
           isDarkMode ? "text-[#fff] border-[#fff]" : "text-gray-700 border-gray-500"
         }`}>
           {["1 ano ", "9 meses", "6 meses", "3 meses", "1 mês"].map((periodo) => (
             <span key={periodo}>{periodo}</span>))}
-          </div>
+        </div>
       </div>
 
       {financialData.length > 0 ? (
         <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${
-        isDarkMode
-          ? "bg-[#27413c7f] border border-gray-300 text-white"
-          : "bg-white border-gray-300 text-black"
-          }`}>
-
+          isDarkMode
+            ? "bg-[#27413c7f] border border-gray-300 text-white"
+            : "bg-white border-gray-300 text-black"
+        }`}>
           <h3 className={`text-lg font-semibold mb-6 ${
             isDarkMode ? "text-[#fff]" : "text-black"
           }`}>
@@ -353,9 +409,9 @@ const EmpresaDetalhesPage: React.FC = () => {
           
           <div className="flex flex-col md:flex-row gap-6">
             <div className="w-full md:w-1/2 overflow-x-auto">
-              <table className="w-full  text-center">
+              <table className="w-full text-center">
                 <thead>
-                  <tr className={`${isDarkMode ? "bg-[#none]" : "bg-gray-100"}`}>
+                  <tr className={`${isDarkMode ? "bg-[none]" : "bg-gray-100"}`}>
                     <th className={`p-4 border-b ${isDarkMode ? "border-gray-500 text-white" : "border-gray-300 text-black"}`}>
                       Ano
                     </th>
@@ -370,7 +426,6 @@ const EmpresaDetalhesPage: React.FC = () => {
                     </th>
                   </tr>
                 </thead>
-
                 <tbody>
                   {financialData.map((data, index) => (
                     <tr key={index} className={`min-h-12 ${
@@ -409,30 +464,29 @@ const EmpresaDetalhesPage: React.FC = () => {
             </div>
 
             <div className="w-full md:w-1/2">
-  <ResponsiveContainer width="100%" height={350}>
-    <ComposedChart
-      data={chartData}
-      margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
-      className="mx-auto"
-    >
-      <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? "#fff" : "#E2E8F0"} />
-      <XAxis dataKey="ano" stroke={isDarkMode ? "#fff" : "#4A5568"} />
-      <YAxis yAxisId="left" orientation="left" stroke={isDarkMode ? "#fff" : "#4A5568"} />
-      <YAxis yAxisId="right" orientation="right" stroke={isDarkMode ? "#fff" : "#38A169"} />
-      <Tooltip
-        contentStyle={{
-          backgroundColor: isDarkMode ? "#2D3748" : "#FFFFFF",
-          borderColor: isDarkMode ? "#4A5568" : "#E2E8F0",
-          color: isDarkMode ? "#FFFFFF" : "#2D3748",
-        }}
-      />
-      <Legend wrapperStyle={{ color: isDarkMode ? "#1b1a1a" : "#4A5568" }} />
-      <Bar yAxisId="left" dataKey="lucro" name="Lucro Líquido (mil)" fill={isDarkMode ? "#4FD1C5" : "#38B2AC"} />
-      <Line yAxisId="right" type="monotone" dataKey="roe" name="ROE (%)" stroke={isDarkMode ? "#F6E05E" : "#D69E2E"} strokeWidth={2} />
-    </ComposedChart>
-  </ResponsiveContainer>
-</div>
-
+              <ResponsiveContainer width="100%" height={350}>
+                <ComposedChart
+                  data={chartData}
+                  margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
+                  className="mx-auto"
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? "#fff" : "#E2E8F0"} />
+                  <XAxis dataKey="ano" stroke={isDarkMode ? "#fff" : "#4A5568"} />
+                  <YAxis yAxisId="left" orientation="left" stroke={isDarkMode ? "#fff" : "#4A5568"} />
+                  <YAxis yAxisId="right" orientation="right" stroke={isDarkMode ? "#fff" : "#38A169"} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: isDarkMode ? "#2D3748" : "#FFFFFF",
+                      borderColor: isDarkMode ? "#4A5568" : "#E2E8F0",
+                      color: isDarkMode ? "#FFFFFF" : "#2D3748",
+                    }}
+                  />
+                  <Legend wrapperStyle={{ color: isDarkMode ? "#1b1a1a" : "#4A5568" }} />
+                  <Bar yAxisId="left" dataKey="lucro" name="Lucro Líquido (mil)" fill={isDarkMode ? "#4FD1C5" : "#38B2AC"} />
+                  <Line yAxisId="right" type="monotone" dataKey="roe" name="ROE (%)" stroke={isDarkMode ? "#F6E05E" : "#D69E2E"} strokeWidth={2} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       ) : (
