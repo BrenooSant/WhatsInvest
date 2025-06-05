@@ -204,7 +204,7 @@ const EmpresaDetalhesPage: React.FC = () => {
           roe,
           dy,
           ps,
-          logoUrl: result.logoUrl || undefined,
+          logoUrl: result.logoUrl || result.logourl || result.logo || undefined,
         };
 
         console.log("Empresa Data:", empresaData);
@@ -317,15 +317,7 @@ const EmpresaDetalhesPage: React.FC = () => {
         <div className="flex flex-col md:flex-row justify-between items-center mb-6">
           <div className="flex items-center space-x-6">
             {empresa.logoUrl ? (
-              <img
-                src={empresa.logoUrl}
-                alt={`${empresa.nome} Logo`}
-                className="w-20 h-20 rounded-lg object-contain"
-                onError={(e) => {
-                  console.error(`Erro ao carregar logo para ${ticker}: ${empresa.logoUrl}`);
-                  setEmpresa({...empresa, logoUrl: undefined});
-                }}
-              />
+            <img src={empresa.logoUrl} alt="Logo" className="w-20 h-20 rounded-lg object-contain" />
             ) : (
               <div className={`w-20 h-20 rounded flex items-center justify-center text-sm ${
                 isDarkMode ? "text-white" : "bg-gray-200 text-gray-600"
