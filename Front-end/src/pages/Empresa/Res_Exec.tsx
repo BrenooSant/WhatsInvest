@@ -13,7 +13,7 @@ type SectionKey =
   | "previsao2026";
 
 type ResumoEntry = {
-  Ticker: string; // Adiciona Ticker como parte do tipo
+  Ticker: string;
   Section: SectionKey;
   Content: string;
 };
@@ -21,7 +21,7 @@ type ResumoEntry = {
 const Resumo_Exec = () => {
   const { isAdmin } = useAdmin();
   const { isDarkMode } = useTheme();
-  const { ticker } = useParams<{ ticker: string }>(); // Obtém o Ticker da URL (ex.: "VALE3")
+  const { ticker } = useParams<{ ticker: string }>();
 
   const [content, setContent] = useState<Record<SectionKey, string>>({
     conclusao: "",
@@ -48,8 +48,8 @@ const Resumo_Exec = () => {
 
       const { data, error } = await supabase
         .from("resumo_exec")
-        .select("Section, Content")
-        .eq("Ticker", ticker); // Filtra pelo Ticker da empresa
+        .select("Section, Content, Ticker")
+        .eq("Ticker", ticker);
 
       if (error) {
         console.error("Erro ao buscar resumo:", error.message, error.details);
@@ -73,7 +73,7 @@ const Resumo_Exec = () => {
 
     fetchResumo();
     testSupabase();
-  }, [ticker]); // Dependência de ticker para recarregar quando mudar
+  }, [ticker]);
 
   const toggleEditMode = (section: SectionKey) => {
     setEditMode((prev) => ({ ...prev, [section]: !prev[section] }));
@@ -147,9 +147,7 @@ const Resumo_Exec = () => {
   ) => (
     <div
       key={section}
-      className={`p-4 rounded border border-gray-300 ${className} ${
-        isDarkMode ? "bg-[#f5f5f5ee] text-black" : "bg-zinc-100 text-black"
-      }`}
+      className={`p-4 rounded border ${isDarkMode ? "border-gray-300 bg-[#27413c7f] text-white" : "border-gray-300 bg-white text-black"} ${className} transition-colors duration-300`}
     >
       <div className="flex justify-between items-center mb-2">
         <h4 className="text-lg font-semibold">{title}</h4>
@@ -171,7 +169,7 @@ const Resumo_Exec = () => {
         <textarea
           value={content[section]}
           onChange={(e) => setContent((prev) => ({ ...prev, [section]: e.target.value }))}
-          className="w-full h-full p-2"
+          className={`w-full h-[calc(100%-2.5rem)] p-2 rounded border overflow-y-auto resize-none ${isDarkMode ? "border-gray-300 bg-gray-800 text-white" : "border-gray-300 bg-white text-black"} transition-colors duration-300`}
         />
       ) : (
         <p className="whitespace-pre-wrap">{content[section]}</p>
@@ -181,23 +179,35 @@ const Resumo_Exec = () => {
 
   return (
     <>
-      <h3 className="text-2xl font-bold mb-4">Resultados Financeiros - {ticker}</h3>
       {isAdmin && (
         <button
           onClick={saveAll}
-          className="mb-4 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+          className={`mb-4 px-4 py-2 rounded ${isDarkMode ? "bg-[#00FF51] hover:bg-[#10BC00] text-white" : "bg-blue-500 hover:bg-blue-600 text-white"} transition-colors duration-300`}
           aria-label="Salvar todas as seções"
         >
           Salvar Tudo
         </button>
       )}
-      <div className="grid grid-cols-5 grid-rows-6 gap-4 rounded-lg shadow-md p-6 w-full max-w-6xl bg-[#f5f5f5] dark:bg-[#f5f5f5]">
-        {renderSection("conclusao", "Conclusão", "col-span-3 row-span-4 h-80")}
-        {renderSection("pontosPositivos", "Pontos Positivos", "col-span-2 row-span-2 col-start-4 h-40")}
-        {renderSection("pontosNegativos", "Pontos Negativos", "col-span-2 row-span-2 col-start-4 row-start-3 h-40")}
-        {renderSection("pontosAtencao", "Pontos de Atenção", "col-span-2 row-span-2 col-start-4 row-start-5 h-40")}
-        {renderSection("previsao2026", "Previsão para 2026", "col-span-3 row-span-2 col-start-1 row-start-5")}
-      </div>
+      
+   <div className={`grid grid-cols-1 sm:grid-cols-[60%_40%] gap-4 rounded-lg p-6 w-full max-w-6xl transition-colors duration-300 shadow-md
+  ${isDarkMode ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white border border-gray-300 text-black"}`}>
+  <h3 className="text-lg font-bold mb-4 sm:col-span-2 col-span-1">
+    Resultados Financeiros - {ticker || "N/A"}
+  </h3>
+
+  {/* Primeira coluna: Conclusão e Previsão para 2026 */}
+  <div className="sm:col-span-1 sm:col-start-1 flex flex-col gap-4">
+    {renderSection("conclusao", "Conclusão", "min-h-85")}
+    {renderSection("previsao2026", "Previsão para 2026", "min-h-57")}
+  </div>
+
+  {/* Segunda coluna: Pontos Positivos, Negativos e de Atenção */}
+  <div className="sm:col-span-1 sm:col-start-2 flex flex-col gap-4">
+    {renderSection("pontosPositivos", "Pontos Positivos", "min-h-46")}
+    {renderSection("pontosNegativos", "Pontos Negativos", "min-h-46")}
+    {renderSection("pontosAtencao", "Pontos de Atenção", "min-h-46")}
+  </div>
+</div>
     </>
   );
 };

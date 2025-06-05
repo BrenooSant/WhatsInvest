@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { ArrowUpRight, ArrowDownRight, Pencil } from "lucide-react";
-import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
+import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { useTheme } from "../../ThemeContext";
 import Resumo_Exec from "./Res_Exec";
 
@@ -257,8 +257,7 @@ const EmpresaDetalhesPage: React.FC = () => {
 
       <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl flex flex-col space-y-6 ${
         isDarkMode
-          ? "border-[#EDFDFD] bg-[#f5f5f5ee] text-black"
-          : "border-gray-400 bg-white text-black"
+          ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white border-gray-300 text-black"
       }`}>
         <div className="flex flex-col md:flex-row justify-between items-center mb-6">
           <div className="flex items-center space-x-6">
@@ -271,18 +270,18 @@ const EmpresaDetalhesPage: React.FC = () => {
               />
             ) : (
               <div className={`w-20 h-20 rounded flex items-center justify-center text-sm ${
-                isDarkMode ? "bg-[#2a2a2a] text-white" : "bg-gray-200 text-gray-600"
+                isDarkMode ? "text-white" : "bg-gray-200 text-gray-600"
               }`}>
                 {empresa.ticker}
               </div>
             )}
             <div className="max-w-[70%]">
               <h2 className={`text-xl font-semibold leading-tight truncate ${
-                isDarkMode ? "text-[#000000]" : "text-black"
+                isDarkMode ? "text-[#fff]" : "text-black"
               }`}>
                 {empresa.nome}
               </h2>
-              <p className={`text-sm mt-0.5 ${isDarkMode ? "text-[#161616]" : "text-gray-500"}`}>
+              <p className={`text-sm mt-0.5 ${isDarkMode ? "text-[#fff]" : "text-gray-500"}`}>
                 {empresa.ticker}
               </p>
             </div>
@@ -308,13 +307,13 @@ const EmpresaDetalhesPage: React.FC = () => {
           ].map(({ nome, valor, unit }) => (
             <div key={nome} className="flex flex-col items-center">
               <p className={`uppercase text-sm font-bold ${
-                isDarkMode ? "text-[#161616]" : "text-gray-600"
+                isDarkMode ? "text-[#fff]" : "text-gray-600"
               } mb-1`}>
                 {nome}
               </p>
               <div className={`border rounded-lg shadow-lg p-4 w-full text-center ${
                 isDarkMode
-                  ? "border-[#EDFDFD] bg-[#f5f5f5] text-white"
+                  ? "border border-gray-300 bg-[none] text-white"
                   : "border-gray-300 bg-white text-black"
               }`}>
                 <p className={`text-lg font-bold ${getColorClass(valor, unit === "%")}`}>
@@ -326,26 +325,28 @@ const EmpresaDetalhesPage: React.FC = () => {
         </div>
       </div>
       
-      <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
-        isDarkMode ? "bg-[#f5f5f5ee] text-[#323131]" : "bg-white text-black"
-      }`}>
-        <h3 className={`text-lg font-semibold mb-8 ${isDarkMode ? "text-[#0a0a0a]" : "text-black"}`}>Rentabilidade {empresa.nome}</h3>
-        <div className={`flex justify-between text-sm border-b ${
-          isDarkMode ? "text-[#323131] border-[#1d2020]" : "text-gray-700 border-gray-500"
+        <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
+        isDarkMode ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white text-black"
         }`}>
-          {["1 ano ","|", "9 meses","|", "6 meses","|", "3 meses","|", "1 mês","|", "Hoje"].map((periodo) => (
+
+        <h3 className={`text-lg font-semibold mb-8 ${isDarkMode ? "text-[#fff]" : "text-black"}`}>Rentabilidade {empresa.nome}</h3>
+        <div className={`flex justify-between text-sm border-b ${
+          isDarkMode ? "text-[#fff] border-[#fff]" : "text-gray-700 border-gray-500"
+        }`}>
+          {["1 ano ", "9 meses", "6 meses", "3 meses", "1 mês"].map((periodo) => (
             <span key={periodo}>{periodo}</span>))}
           </div>
       </div>
 
       {financialData.length > 0 ? (
         <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${
-          isDarkMode
-            ? "border-[#EDFDFD] bg-[#f5f5f5ee] text-white"
-            : "border-gray-400 bg-white text-black"
-        }`}>
+        isDarkMode
+          ? "bg-[#27413c7f] border border-gray-300 text-white"
+          : "bg-white border-gray-300 text-black"
+          }`}>
+
           <h3 className={`text-lg font-semibold mb-6 ${
-            isDarkMode ? "text-black" : "text-black"
+            isDarkMode ? "text-[#fff]" : "text-black"
           }`}>
             Resultados Financeiros
           </h3>
@@ -354,31 +355,22 @@ const EmpresaDetalhesPage: React.FC = () => {
             <div className="w-full md:w-1/2 overflow-x-auto">
               <table className="w-full  text-center">
                 <thead>
-                  <tr className={`min-h-16 ${
-                    isDarkMode ? "bg-none" : "bg-gray-100"
-                  }`}>
-                    <th className={`p-4 border-b ${
-                      isDarkMode ? "border-[#525252] text-[#2c2c2c]" : "border-gray-300 text-black"
-                    } text-sm font-semibold`}>
+                  <tr className={`${isDarkMode ? "bg-[#none]" : "bg-gray-100"}`}>
+                    <th className={`p-4 border-b ${isDarkMode ? "border-gray-500 text-white" : "border-gray-300 text-black"}`}>
                       Ano
                     </th>
-                    <th className={`{p-4 border-b ${
-                      isDarkMode ? "border-l-[#525252] text-[#2c2c2c]" : "border-gray-300 text-black"
-                    } text-sm font-semibold`}>
+                    <th className={`p-4 border-b ${isDarkMode ? "border-gray-500 text-white" : "border-gray-300 text-black"}`}>
                       Receita Líquida
                     </th>
-                    <th className={`p-4 border-b ${
-                      isDarkMode ? "border-l-[#525252] text-[#2c2c2c]" : "border-gray-300 text-black"
-                    } text-sm font-semibold`}>
+                    <th className={`p-4 border-b ${isDarkMode ? "border-gray-500 text-white" : "border-gray-300 text-black"}`}>
                       Lucro Líquido
                     </th>
-                    <th className={`p-4 border-b ${
-                      isDarkMode ? "border-l-[#525252] text-[#2c2c2c]" : "border-gray-300 text-black"
-                    } text-sm font-semibold`}>
+                    <th className={`p-4 border-b ${isDarkMode ? "border-gray-500 text-white" : "border-gray-300 text-black"}`}>
                       ROE
                     </th>
                   </tr>
                 </thead>
+
                 <tbody>
                   {financialData.map((data, index) => (
                     <tr key={index} className={`min-h-12 ${
@@ -391,22 +383,22 @@ const EmpresaDetalhesPage: React.FC = () => {
                         : "bg-gray-50"
                     }`}>
                       <td className={`p-4 border ${
-                        isDarkMode ? "border-[#525252] text-black" : "border-gray-300 text-black"
+                        isDarkMode ? "border-[#525252] text-[#fff]" : "border-gray-300 text-black"
                       } font-semibold text-sm`}>
                         {data.Ano}
                       </td>
                       <td className={`p-4 border ${
-                        isDarkMode ? "border-[#525252] text-black" : "border-gray-300 text-black"
+                        isDarkMode ? "border-[#525252] text-[#fff]" : "border-gray-300 text-black"
                       } text-sm`}>
                         {data.Receita_Liquida}
                       </td>
                       <td className={`p-4 border ${
-                        isDarkMode ? "border-[#525252] text-black" : "border-gray-300 text-black"
+                        isDarkMode ? "border-[#525252] text-[#fff]" : "border-gray-300 text-black"
                       } text-sm`}>
                         {data.Lucro_Liquido}
                       </td>
                       <td className={`p-4 border ${
-                        isDarkMode ? "border-[#525252] text-black" : "border-gray-300 text-black"
+                        isDarkMode ? "border-[#525252] text-[#fff]" : "border-gray-300 text-black"
                       } text-sm`}>
                         {(data.ROE / 1e7).toFixed(2)}%
                       </td>
@@ -417,56 +409,30 @@ const EmpresaDetalhesPage: React.FC = () => {
             </div>
 
             <div className="w-full md:w-1/2">
-              <ComposedChart
-                width={500}
-                height={350}
-                data={chartData}
-                margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
-                className="mx-auto"
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? "#1b1a1a" : "#E2E8F0"} />
-                <XAxis 
-                  dataKey="ano" 
-                  stroke={isDarkMode ? "#1b1a1a" : "#4A5568"} 
-                />
-                <YAxis 
-                  yAxisId="left" 
-                  orientation="left" 
-                  stroke={isDarkMode ? "#1b1a1a" : "#4A5568"} 
-                />
-                <YAxis 
-                  yAxisId="right" 
-                  orientation="right" 
-                  stroke={isDarkMode ? "#1b1a1a" : "#38A169"} 
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: isDarkMode ? "#2D3748" : "#FFFFFF",
-                    borderColor: isDarkMode ? "#4A5568" : "#E2E8F0",
-                    color: isDarkMode ? "#FFFFFF" : "#2D3748",
-                  }}
-                />
-                <Legend 
-                  wrapperStyle={{
-                    color: isDarkMode ? "#1b1a1a" : "#4A5568",
-                  }}
-                />
-                <Bar 
-                  yAxisId="left"
-                  dataKey="lucro" 
-                  name="Lucro Líquido (mil)" 
-                  fill={isDarkMode ? "#4FD1C5" : "#38B2AC"} 
-                />
-                <Line 
-                  yAxisId="right"
-                  type="monotone" 
-                  dataKey="roe" 
-                  name="ROE (%)" 
-                  stroke={isDarkMode ? "#F6E05E" : "#D69E2E"} 
-                  strokeWidth={2}
-                />
-              </ComposedChart>
-            </div>
+  <ResponsiveContainer width="100%" height={350}>
+    <ComposedChart
+      data={chartData}
+      margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
+      className="mx-auto"
+    >
+      <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? "#fff" : "#E2E8F0"} />
+      <XAxis dataKey="ano" stroke={isDarkMode ? "#fff" : "#4A5568"} />
+      <YAxis yAxisId="left" orientation="left" stroke={isDarkMode ? "#fff" : "#4A5568"} />
+      <YAxis yAxisId="right" orientation="right" stroke={isDarkMode ? "#fff" : "#38A169"} />
+      <Tooltip
+        contentStyle={{
+          backgroundColor: isDarkMode ? "#2D3748" : "#FFFFFF",
+          borderColor: isDarkMode ? "#4A5568" : "#E2E8F0",
+          color: isDarkMode ? "#FFFFFF" : "#2D3748",
+        }}
+      />
+      <Legend wrapperStyle={{ color: isDarkMode ? "#1b1a1a" : "#4A5568" }} />
+      <Bar yAxisId="left" dataKey="lucro" name="Lucro Líquido (mil)" fill={isDarkMode ? "#4FD1C5" : "#38B2AC"} />
+      <Line yAxisId="right" type="monotone" dataKey="roe" name="ROE (%)" stroke={isDarkMode ? "#F6E05E" : "#D69E2E"} strokeWidth={2} />
+    </ComposedChart>
+  </ResponsiveContainer>
+</div>
+
           </div>
         </div>
       ) : (
