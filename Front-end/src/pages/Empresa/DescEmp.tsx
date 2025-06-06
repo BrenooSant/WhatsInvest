@@ -57,20 +57,10 @@ export function calculateDividendYield(
 
   const dy = (totalDividends / price) * 100;
 
-  // ⬇️ Logs de debug
-  console.log("💡 Debug DY");
-  console.log("📅 Período considerado: ", periodStart.toISOString(), " até ", now.toISOString());
-  console.log("💵 Preço usado:", price);
-  console.log("📊 Total de dividendos no período:", totalDividends);
-  console.log("📈 DY calculado:", dy.toFixed(2), "%");
-
-  console.log("📜 Dividendos considerados:");
   dividends.forEach((d) => {
     const paymentDate = new Date(d.paymentDate || "");
     if (paymentDate >= periodStart && paymentDate <= now) {
-      console.log(`✔️ Incluído: ${d.paymentDate} - R$${d.rate}`);
     } else {
-      console.log(`❌ Ignorado: ${d.paymentDate} - R$${d.rate}`);
     }
   });
 
