@@ -37,7 +37,7 @@ const Sob: React.FC<SobProps> = ({ isDarkMode }) => {
       initial="hidden"
       animate={controls}
       variants={variants}
-      className={`flex flex-col md:flex-row items-center justify-between px-6 md:px-24 py-20 ${
+      className={`flex flex-col md:flex-row items-center justify-between px-6 md:px-24 py-15 ${
         isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-gray-800"
       }`}
       id="sobre"

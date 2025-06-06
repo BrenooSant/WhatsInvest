@@ -54,7 +54,7 @@ const Home: React.FC = () => {
             />
           </div>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2 w-full max-w-screen-xl px-4 md:px-4 mx-auto order-3 mt-4 mb-8">
+        <div className="flex flex-col sm:flex-row gap-2 w-full max-w-screen-xl px-4 md:px-4 mx-auto order-3 mt-7 mb-3">
           <div
             className={`flex items-center border rounded-[15px] px-1 py-1 flex-1 ${
               isDarkMode
@@ -85,7 +85,7 @@ const Home: React.FC = () => {
           </button>
         </div>
       </section>
-      <CardHome isDarkMode={isDarkMode} />
+      <CardHome />
       <Sob isDarkMode={isDarkMode} />
       <Contatos isDarkMode={isDarkMode} />
     </>

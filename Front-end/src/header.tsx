@@ -47,7 +47,7 @@ const Header: React.FC = () => {
         }`}
         type="button"
       >
-        {/* Ícone do Sol (lado esquerdo) */}
+       
         <svg
           xmlns="http://www.w3.org/2000/svg"
           className="absolute left-1 top-1/2 transform -translate-y-1/2"
@@ -55,7 +55,7 @@ const Header: React.FC = () => {
           height="20"
           viewBox="0 0 24 24"
           fill="none"
-          stroke={isDarkMode ? "#888" : "#facc15"} // cinza no dark, amarelo no light
+          stroke={isDarkMode ? "#888" : "#facc15"} 
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
