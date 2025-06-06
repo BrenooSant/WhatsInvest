@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "../ThemeContext";
+import Chart from "chart.js/auto";
 
 type Resultado = {
   valorFinal: string | null;
@@ -18,12 +19,12 @@ type ResultadoAposentadoria = {
 const Calculadora: React.FC = () => {
   const [modo, setModo] = useState<"juros" | "aposentadoria">("juros");
   const { isDarkMode } = useTheme();
+  const chartRef = useRef<HTMLCanvasElement>(null);
+  const chartInstanceRef = useRef<Chart | null>(null);
 
   useEffect(() => {
-    document.body.style.overflow = "hidden";
     document.body.classList.toggle("dark-mode", isDarkMode);
     return () => {
-      document.body.style.overflow = "";
       document.body.classList.remove("dark-mode");
     };
   }, [isDarkMode]);
@@ -47,21 +48,133 @@ const Calculadora: React.FC = () => {
 
   const [resAposent, setResAposent] = useState<ResultadoAposentadoria | null>(null);
 
-  const calcularJuros = () => {
+  const calcularJuros = (customTempo?: number) => {
     const P = parseFloat(valInicial) || 0;
     const PMT = parseFloat(aporte) || 0;
     const i = (parseFloat(taxa) || 0) / 100;
-    const n = parseInt(tempo) * (periodo === "anos" ? 12 : 1);
+    const n = customTempo !== undefined ? customTempo : parseInt(tempo) * (periodo === "anos" ? 12 : 1);
 
-    const montante = P * Math.pow(1 + i, n) + PMT * ((Math.pow(1 + i, n) - 1) / i);
+    const montante = P * Math.pow(1 + i, n) + (PMT * (Math.pow(1 + i, n) - 1)) / i;
     const investido = P + PMT * n;
     const juros = montante - investido;
 
-    setResultado({
+    return {
       valorFinal: montante.toFixed(2),
       valorInvestido: investido.toFixed(2),
       jurosAcumulado: juros.toFixed(2),
-    });
+    };
+  };
+
+  const updateChart = () => {
+  if (!chartRef.current) return;
+
+  const periodos = [12, 24, 36, 48, 60, 120, 240, 360];
+  const resultados = periodos.map((p) => calcularJuros(p));
+
+  if (chartInstanceRef.current) {
+    chartInstanceRef.current.destroy();
+  }
+
+  const ajustarValor = (val: number) => (val > 0 ? val : 1);
+
+  chartInstanceRef.current = new Chart(chartRef.current, {
+    type: "bar",
+    data: {
+      labels: ["1 ano", "2 anos", "3 anos", "4 anos", "5 anos", "10 anos", "20 anos", "30 anos"],
+      datasets: [
+        {
+          label: "Valor Final (R$)",
+          data: resultados.map((r) => ajustarValor(parseFloat(r.valorFinal || "0"))),
+          backgroundColor: isDarkMode ? "rgba(0, 255, 81, 0.6)" : "rgba(34, 197, 94, 0.6)",
+          borderColor: isDarkMode ? "gray-300" : "rgba(34, 197, 94, 1)",
+          borderWidth: 1,
+        },
+        {
+          label: "Valor Investido (R$)",
+          data: resultados.map((r) => ajustarValor(parseFloat(r.valorInvestido || "0"))),
+          backgroundColor: isDarkMode ? "rgba(59, 130, 246, 0.6)" : "rgba(37, 99, 235, 0.6)",
+          borderColor: isDarkMode ? "rgba(59, 130, 246, 1)" : "rgba(37, 99, 235, 1)",
+          borderWidth: 1,
+        },
+        {
+          label: "Juros Acumulados (R$)",
+          data: resultados.map((r) => ajustarValor(parseFloat(r.jurosAcumulado || "0"))),
+          backgroundColor: isDarkMode ? "rgba(255, 255, 255, 0.6)" : "rgba(107, 114, 128, 0.6)",
+          borderColor: isDarkMode ? "rgba(255, 255, 255, 1)" : "rgba(107, 114, 128, 1)",
+          borderWidth: 1,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: {
+          type: "logarithmic",
+          min: 1,
+          title: {
+            display: true,
+            text: "Valor (R$)",
+            color: isDarkMode ? "#FFFFFF" : "#000000",
+            font: { size: window.innerWidth < 640 ? 12 : 16 },
+          },
+          ticks: {
+            color: isDarkMode ? "#FFFFFF" : "#000000",
+            font: { size: window.innerWidth < 640 ? 10 : 12 },
+            maxTicksLimit: 5, // Reduces the number of horizontal grid lines
+            callback: (value) => {
+              // Formata os valores do eixo Y com separador de milhar
+              const num = Number(value);
+              return num >= 1000
+                ? num.toLocaleString()
+                : num.toString();
+            },
+          },
+          grid: {
+            color: isDarkMode ? "#ffffff" : "rgba(0, 0, 0, 0.1)",
+          },
+        },
+        x: {
+          title: {
+            display: true,
+            text: "Período",
+            color: isDarkMode ? "#FFFFFF" : "#000000",
+            font: { size: window.innerWidth < 640 ? 12 : 16 },
+          },
+          ticks: {
+            color: isDarkMode ? "#FFFFFF" : "#000000",
+            font: { size: window.innerWidth < 640 ? 10 : 12 },
+          },
+          grid: {
+            display: false,
+          },
+        },
+      },
+      plugins: {
+        legend: {
+          labels: {
+            color: isDarkMode ? "#FFFFFF" : "#000000",
+            font: { size: window.innerWidth < 640 ? 10 : 12 },
+          },
+        },
+        tooltip: {
+          callbacks: {
+            label: (context) => {
+              const value = context.parsed.y;
+              return `${context.dataset.label}: R$${value.toFixed(2).replace(".", ",")}`;
+            },
+          },
+        },
+      },
+    },
+  });
+};
+
+
+  const handleCalcularJuros = () => {
+    const result = calcularJuros();
+    setResultado(result);
+    updateChart();
   };
 
   const calcularAposentadoria = () => {
@@ -70,7 +183,6 @@ const Calculadora: React.FC = () => {
     const dataNascimento = new Date(dataNasc);
     const hoje = new Date();
 
-    // Calcular a idade atual considerando o mês e o dia
     let idade = hoje.getFullYear() - dataNascimento.getFullYear();
     const mesAtual = hoje.getMonth();
     const mesNasc = dataNascimento.getMonth();
@@ -88,7 +200,6 @@ const Calculadora: React.FC = () => {
     const idadeMinima = genero === "masculino" ? 65 : 62;
     const contribuicaoMinimaMeses = (genero === "masculino" ? 20 : 15) * 12;
 
-    // Calcular idade faltante
     const mesesFaltantesIdade = (idadeMinima - idade) * 12;
     const anosFaltantesIdade = Math.floor(mesesFaltantesIdade / 12);
     const mesesRestantesIdade = mesesFaltantesIdade % 12;
@@ -98,7 +209,6 @@ const Calculadora: React.FC = () => {
         ? "Você já atingiu a idade mínima."
         : `${anosFaltantesIdade} anos e ${mesesRestantesIdade} meses`;
 
-    // Calcular contribuição faltante
     const faltaContribuicaoMeses = Math.max(contribuicaoMinimaMeses - totalContribMeses, 0);
     const faltaContribAnos = Math.floor(faltaContribuicaoMeses / 12);
     const faltaContribMesesRestantes = faltaContribuicaoMeses % 12;
@@ -117,13 +227,14 @@ const Calculadora: React.FC = () => {
   };
 
   const renderFormularioAposentadoria = () => (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <select
         value={genero}
         onChange={(e) => setGenero(e.target.value)}
-        className={`border rounded-md p-2 w-full focus:outline-none ${
+        className={`border rounded-md p-2 w-full max-w-full focus:outline-none text-xs xs:text-sm sm:text-base ${
           isDarkMode ? "border-[#EDFDFD] bg-[#27413C] text-white" : "border-gray-600 bg-white text-black"
-        } focus:border-[#10BC00]`}
+        } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+        aria-label="Selecionar gênero"
       >
         <option value="">Gênero</option>
         <option value="masculino">Masculino</option>
@@ -134,89 +245,98 @@ const Calculadora: React.FC = () => {
         type="date"
         value={dataNasc}
         onChange={(e) => setDataNasc(e.target.value)}
-        className={`border rounded-md p-2 w-full focus:outline-none ${
+        className={`border rounded-md p-2 w-full max-w-full focus:outline-none text-xs xs:text-sm sm:text-base ${
           isDarkMode ? "border-[#EDFDFD] bg-[#27413C] text-white" : "border-gray-600 bg-white text-black"
-        } focus:border-[#10BC00]`}
+        } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+        aria-label="Data de nascimento"
       />
 
-      <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
-        <p
-          className={`font-medium text-sm border rounded-md p-2 w-full sm:w-60 text-center sm:text-left ${
-            isDarkMode ? "border-[#EDFDFD] bg-[#27413C] text-[#D6EFCD]" : "border-gray-600 bg-white text-black"
-          }`}
-        >
-          Tempo de contribuição
-        </p>
-        <div className="flex gap-2 w-full sm:w-auto">
-          <input
-            type="number"
-            value={anosContrib}
-            onChange={(e) => setAnosContrib(e.target.value)}
-            className={`w-1/2 sm:w-20 border rounded-md p-2 focus:outline-none ${
-              isDarkMode ? "border-[#EDFDFD] bg-[#27413C] text-white" : "border-gray-600 bg-white text-black"
-            } focus:border-[#10BC00]`}
-            placeholder="Anos"
-          />
-          <input
-            type="number"
-            value={mesesContrib}
-            onChange={(e) => setMesesContrib(e.target.value)}
-            className={`w-1/2 sm:w-20 border rounded-md p-2 focus:outline-none ${
-              isDarkMode ? "border-[#EDFDFD] bg-[#27413C] text-white" : "border-gray-600 bg-white text-black"
-            } focus:border-[#10BC00]`}
-            placeholder="Meses"
-          />
-        </div>
-      </div>
-
+      <div className="flex flex-col sm:flex-row items-center gap-2 w-full overflow-x-hidden">
+  <p
+    className={`sm:basis-1/2 w-full font-medium text-xs xs:text-sm sm:text-base border rounded-md p-2 text-center sm:text-left ${
+      isDarkMode
+        ? "border-[#EDFDFD] bg-[#27413C] text-[#D6EFCD]"
+        : "border-gray-600 bg-white text-black"
+    }`}
+  >
+    Tempo de contribuição
+  </p>
+  <div className="sm:basis-1/2 flex gap-2 w-full min-w-0">
+    <input
+      type="number"
+      value={anosContrib}
+      onChange={(e) => setAnosContrib(e.target.value)}
+      className={`w-1/2 min-w-0 border rounded-md p-2 focus:outline-none text-xs xs:text-sm sm:text-base ${
+        isDarkMode
+          ? "border-[#EDFDFD] bg-[#27413C] text-white"
+          : "border-gray-600 bg-white text-black"
+      } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+      placeholder="Anos"
+      aria-label="Anos de contribuição"
+    />
+    <input
+      type="number"
+      value={mesesContrib}
+      onChange={(e) => setMesesContrib(e.target.value)}
+      className={`w-1/2 min-w-0 border rounded-md p-2 focus:outline-none text-xs xs:text-sm sm:text-base ${
+        isDarkMode
+          ? "border-[#EDFDFD] bg-[#27413C] text-white"
+          : "border-gray-600 bg-white text-black"
+      } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+      placeholder="Meses"
+      aria-label="Meses de contribuição"
+    />
+  </div>
+</div>
       <button
         onClick={calcularAposentadoria}
-        className={`bg-[#27413C] text-white font-bold py-2 rounded-full mt-2 w-full hover:transition-colors ${
+        className={`bg-[#16a844] text-white font-bold py-3 mt-3 rounded-full w-full max-w-full min-h-[48px] hover:transition-colors ${
           isDarkMode ? "hover:bg-[#00FF51] border" : "hover:bg-green-600"
-        }`}
+        } focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+        aria-label="Calcular aposentadoria"
       >
         CALCULAR
       </button>
 
       <div
-        className={`border-t pt-4 grid grid-cols-2 gap-4 text-center text-xs sm:text-sm font-semibold ${
+        className={`border-t pt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-center text-xs xs:text-sm sm:text-base font-semibold ${
           isDarkMode ? "border-[#EDFDFD] text-[#D6EFCD]" : "border-gray-700 text-gray-700"
         }`}
       >
-        <div className="border rounded-md p-2">
+        <div className="border rounded-md p-3">
           <p>Idade necessária</p>
           <p
-            className={`text-lg ${
+            className={`text-xs xs:text-sm sm:text-base ${
               resAposent ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
             }`}
           >
             {resAposent?.idadeNecessaria ?? "—"}
           </p>
         </div>
-        <div className="border rounded-md p-2">
+        <div className="border rounded-md p-3">
           <p>Idade faltante</p>
           <p
-            className={`text-lg ${
+            className={`text-xs xs:text-sm sm:text-base ${
               resAposent ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
             }`}
           >
             {resAposent?.idadeFaltante ?? "—"}
           </p>
         </div>
-        <div className="border rounded-md p-2">
+        <div className="border rounded-md p-3">
           <p>Contribuição necessária</p>
           <p
-            className={`text-lg ${
+            className={`text-xs xs:text-sm sm:text-base ${
               resAposent ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
             }`}
           >
             {resAposent?.contribuicaoNecessaria ?? "—"}
           </p>
         </div>
-        <div className="border rounded-md p-2">
+        <div className="border rounded-md p-3">
           <p>Contribuição faltante</p>
           <p
-            className={`text-lg ${
+            className={`text-xs xs:text-sm sm:text-base ${
               resAposent ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
             }`}
           >
@@ -229,208 +349,218 @@ const Calculadora: React.FC = () => {
 
   return (
     <section
-      className={`min-h-screen flex flex-col items-center justify-start -mt-4 px-4 sm:px-0 ${
+      className={`calculadora-section px-2 xs:px-4 sm:px-6 py-6 w-full min-h-screen overflow-x-hidden ${
         isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5]"
       }`}
     >
-      <h2
-        className={`text-2xl sm:text-4xl font-extrabold text-center mb-4 leading-snug sm:leading-tight ${
-          isDarkMode ? "text-[#D6EFCD]" : ""
-        }`}
-      >
-        Planeje seu futuro financeiro <br />
-        <span className={isDarkMode ? "text-[#1af961]" : "text-green-600"}>com inteligência.</span>
-      </h2>
+      <div className="flex justify-center mb-3">
+        <h2
+          className={`calculadora-title text-lg xs:text-xl sm:text-2xl md:text-3xl font-extrabold text-center leading-tight ${
+            isDarkMode ? "text-[#D6EFCD]" : ""
+          }`}
+        >
+          Planeje seu futuro financeiro <br />
+          <span className={isDarkMode ? "text-[#1af961]" : "text-green-600"}>com inteligência.</span>
+        </h2>
+      </div>
 
-      <motion.div
-        className={`p-3 sm:p-7 rounded-xl shadow-2xl w-full max-w-sm sm:max-w-[450px] border relative ${
-          isDarkMode ? "bg-[#27413cfe] border-[#EDFDFD]" : "bg-white border-gray-300"
-        }`}
-        animate={{ rotateY: modo === "juros" ? 0 : 180 }}
-        transition={{ duration: 0.6, ease: "easeInOut" }}
-        style={{ transformStyle: "preserve-3d" }}
-      >
-        <div className="flex justify-center mb-4 text-sm sm:text-base">
-          <motion.button
-            onClick={() => setModo("juros")}
-            className={`font-bold mr-2 ${
-              modo === "juros"
-                ? isDarkMode
-                  ? "text-[#00FF51]"
-                  : "text-green-600"
-                : isDarkMode
-                ? "text-[#D6EFCD]"
-                : "text-black"
-            } transition-colors duration-300`}
-            animate={{ rotateY: modo === "juros" ? 0 : -180 }}
-            transition={{ duration: 0.6, ease: "easeInOut" }}
-            style={{ transformStyle: "preserve-3d", backfaceVisibility: "visible" }}
-          >
-            Juros compostos
-          </motion.button>
-          <motion.span
-            className={`text-2xl ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-400"}`}
-            animate={{ rotateY: modo === "juros" ? 0 : -180 }}
-            transition={{ duration: 0.6, ease: "easeInOut" }}
-            style={{ transformStyle: "preserve-3d", backfaceVisibility: "visible" }}
-          >
-            /
-          </motion.span>
-          <motion.button
-            onClick={() => setModo("aposentadoria")}
-            className={`font-bold ml-2 ${
-              modo === "aposentadoria"
-                ? isDarkMode
-                  ? "text-[#00FF51]"
-                  : "text-green-600"
-                : isDarkMode
-                ? "text-[#D6EFCD]"
-                : "text-black"
-            } transition-colors duration-300`}
-            animate={{ rotateY: modo === "juros" ? 0 : -180 }}
-            transition={{ duration: 0.6, ease: "easeInOut" }}
-            style={{ transformStyle: "preserve-3d", backfaceVisibility: "visible" }}
-          >
-            Aposentadoria
-          </motion.button>
-        </div>
-
-        <AnimatePresence mode="wait">
-          {modo === "juros" ? (
-            <motion.div
-              key="juros"
-              className="flex flex-col gap-4"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              style={{ backfaceVisibility: "hidden" }}
+      <div className="flex flex-col lg:flex-row gap-4 xs:gap-6 px-2 xs:px-4 sm:px-6 h-auto">
+        <motion.div
+          className={`p-3 xs:p-4 sm:p-5 rounded-xl shadow-2xl w-full lg:w-1/2 border relative overflow-auto ${
+            isDarkMode ? "bg-[#27413cfe] border-[#EDFDFD]" : "bg-white border-gray-300"
+          }`}
+          initial={{ opacity: 1 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.3 }}
+        >
+          <div className="flex justify-center mb-3 text-xs xs:text-sm sm:text-base">
+            <button
+              onClick={() => setModo("juros")}
+              className={`font-bold mr-2 ${
+                modo === "juros"
+                  ? isDarkMode
+                    ? "text-[#00FF51]"
+                    : "text-green-600"
+                  : isDarkMode
+                  ? "text-[#D6EFCD]"
+                  : "text-black"
+              } transition-colors duration-300`}
+              aria-label="Modo juros compostos"
             >
-              <input
-                type="number"
-                placeholder="Valor inicial (R$)"
-                value={valInicial}
-                onChange={(e) => setValInicial(e.target.value)}
-                className={`border rounded-md p-2 w-full focus:outline-none ${
-                  isDarkMode
-                    ? "border-[#EDFDFD] bg-[#27413c] text-[#ffffff]"
-                    : "border-gray-600 bg-white text-black"
-                } focus:border-[#10BC00]`}
-              />
-              <input
-                type="number"
-                placeholder="Aportes Mensais (R$)"
-                value={aporte}
-                onChange={(e) => setAporte(e.target.value)}
-                className={`border rounded-md p-2 w-full focus:outline-none ${
-                  isDarkMode
-                    ? "border-[#EDFDFD] bg-[#27413C] text-white"
-                    : "border-gray-600 bg-white text-black"
-                } focus:border-[#10BC00]`}
-              />
-              <input
-                type="number"
-                placeholder="Taxa de Juros (% ao mês)"
-                value={taxa}
-                onChange={(e) => setTaxa(e.target.value)}
-                className={`border rounded-md p-2 w-full focus:outline-none ${
-                  isDarkMode
-                    ? "border-[#EDFDFD] bg-[#27413C] text-white"
-                    : "border-gray-600 bg-white text-black"
-                } focus:border-[#10BC00]`}
-              />
-              <div className="flex flex-col sm:flex-row gap-4">
+              Juros compostos
+            </button>
+            <span className={`text-xl ${isDarkMode ? "text-[#D6EFCD]" : "text-gray-400"}`}>/</span>
+            <button
+              onClick={() => setModo("aposentadoria")}
+              className={`font-bold ml-2 ${
+                modo === "aposentadoria"
+                  ? isDarkMode
+                    ? "text-[#00FF51]"
+                    : "text-green-600"
+                  : isDarkMode
+                  ? "text-[#D6EFCD]"
+                  : "text-black"
+              } transition-colors duration-300`}
+              aria-label="Modo aposentadoria"
+            >
+              Aposentadoria
+            </button>
+          </div>
+
+          <AnimatePresence mode="wait">
+            {modo === "juros" ? (
+              <motion.div
+                key="juros"
+                className="flex flex-col gap-3"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ duration: 0.3 }}
+              >
                 <input
                   type="number"
-                  placeholder="Período"
-                  value={tempo}
-                  onChange={(e) => setTempo(e.target.value)}
-                  className={`border rounded-md p-2 w-full focus:outline-none ${
+                  placeholder="Valor inicial (R$)"
+                  value={valInicial}
+                  onChange={(e) => setValInicial(e.target.value)}
+                  className={`border rounded-md p-2 w-full max-w-full focus:outline-none text-xs xs:text-sm sm:text-base ${
                     isDarkMode
-                      ? "border-[#EDFDFD] bg-[#27413C] text-white"
+                      ? "border-[#EDFDFD] bg-[#27413C] text-[#ffffff]"
                       : "border-gray-600 bg-white text-black"
-                  } focus:border-[#10BC00]`}
+                  } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+                  aria-label="Valor inicial em reais"
                 />
-                <select
-                  className={`border rounded-md p-2 w-full sm:w-auto focus:outline-none ${
+                <input
+                  type="number"
+                  placeholder="Aportes Mensais (R$)"
+                  value={aporte}
+                  onChange={(e) => setAporte(e.target.value)}
+                  className={`border rounded-md p-2 w-full max-w-full focus:outline-none text-xs xs:text-sm sm:text-base ${
                     isDarkMode
                       ? "border-[#EDFDFD] bg-[#27413C] text-white"
                       : "border-gray-600 bg-white text-black"
-                  } focus:border-[#10BC00]`}
-                  value={periodo}
-                  onChange={(e) => setPeriodo(e.target.value)}
+                  } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+                  aria-label="Aportes mensais em reais"
+                />
+                <input
+                  type="number"
+                  placeholder="Taxa de Juros (% ao mês)"
+                  value={taxa}
+                  onChange={(e) => setTaxa(e.target.value)}
+                  className={`border rounded-md p-2 w-full max-w-full focus:outline-none text-xs xs:text-sm sm:text-base ${
+                    isDarkMode
+                      ? "border-[#EDFDFD] bg-[#27413C] text-white"
+                      : "border-gray-600 bg-white text-black"
+                  } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+                  aria-label="Taxa de juros ao mês"
+                />
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <input
+                    type="number"
+                    placeholder="Período"
+                    value={tempo}
+                    onChange={(e) => setTempo(e.target.value)}
+                    className={`border rounded-md p-2 w-full max-w-full focus:outline-none text-xs xs:text-sm sm:text-base ${
+                      isDarkMode
+                        ? "border-[#EDFDFD] bg-[#27413C] text-white"
+                        : "border-gray-600 bg-white text-black"
+                    } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+                    aria-label="Período de investimento"
+                  />
+                  <select
+                    className={`border rounded-md p-2 w-full sm:w-auto max-w-full focus:outline-none text-xs xs:text-sm sm:text-base ${
+                      isDarkMode
+                        ? "border-[#EDFDFD] bg-[#27413C] text-white"
+                        : "border-gray-600 bg-white text-black"
+                    } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+                    value={periodo}
+                    onChange={(e) => setPeriodo(e.target.value)}
+                    aria-label="Unidade de período"
+                  >
+                    <option value="meses">Meses</option>
+                    <option value="anos">Anos</option>
+                  </select>
+                </div>
+                <button
+                  onClick={handleCalcularJuros}
+                  className={`bg-[#16a844] text-white font-bold py-3 mt-3 rounded-full w-full max-w-full min-h-[48px] hover:transition-colors ${
+                    isDarkMode ? "hover:bg-[#00FF51] border" : "hover:bg-green-600"
+                  } focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+                  aria-label="Calcular juros compostos"
                 >
-                  <option value="meses">Meses</option>
-                  <option value="anos">Anos</option>
-                </select>
-              </div>
-              <button
-                onClick={calcularJuros}
-                className={`bg-[#27413C] text-white font-bold py-2 rounded-full mt-1 w-full hover:transition-colors ${
-                  isDarkMode ? "hover:bg-[#00FF51] border" : "hover:bg-green-600"
-                }`}
+                  CALCULAR
+                </button>
+                <div
+                  className={`mt-3 border-t pt-2 flex flex-col sm:flex-row justify-around text-center text-xs xs:text-sm sm:text-base font-semibold ${
+                    isDarkMode ? "border-[#EDFDFD] text-[#D6EFCD]" : "border-gray-700 text-gray-700"
+                  }`}
+                >
+                  <div className="mb-1 sm:mb-0">
+                    <p>Valor Final</p>
+                    <p
+                      className={`text-xs xs:text-sm sm:text-base ${
+                        resultado.valorFinal ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
+                      }`}
+                    >
+                      R$ {resultado.valorFinal ?? "0,00"}
+                    </p>
+                  </div>
+                  <div className="mb-1 sm:mb-0">
+                    <p>Valor Investido</p>
+                    <p
+                      className={`text-xs xs:text-sm sm:text-base ${
+                        resultado.valorInvestido ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
+                      }`}
+                    >
+                      R$ {resultado.valorInvestido ?? "0,00"}
+                    </p>
+                  </div>
+                  <div>
+                    <p>Juros acumulado</p>
+                    <p
+                      className={`text-xs xs:text-sm sm:text-base ${
+                        resultado.jurosAcumulado ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
+                      }`}
+                    >
+                      R$ {resultado.jurosAcumulado ?? "0,00"}
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="aposentadoria"
+                className="flex flex-col gap-3"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ duration: 0.3 }}
               >
-                CALCULAR
-              </button>
-              <div
-                className={`mt-1 border-t pt-3 flex flex-col sm:flex-row justify-around text-center text-sm font-semibold ${
-                  isDarkMode ? "border-[#EDFDFD] text-[#D6EFCD]" : "border-gray-700 text-gray-700"
-                }`}
-              >
-                <div className="mb-2 sm:mb-0">
-                  <p>Valor Final</p>
-                  <p
-                    className={`text-lg ${
-                      resultado.valorFinal ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
-                    }`}
-                  >
-                    R$ {resultado.valorFinal ?? "0,00"}
-                  </p>
-                </div>
-                <div className="mb-2 sm:mb-0">
-                  <p>Valor Investido</p>
-                  <p
-                    className={`text-lg ${
-                      resultado.valorInvestido ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
-                    }`}
-                  >
-                    R$ {resultado.valorInvestido ?? "0,00"}
-                  </p>
-                </div>
-                <div>
-                  <p>Juros acumulado</p>
-                  <p
-                    className={`text-lg ${
-                      resultado.jurosAcumulado ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
-                    }`}
-                  >
-                    R$ {resultado.jurosAcumulado ?? "0,00"}
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="aposentadoria"
-              className="flex flex-col gap-4"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
-            >
-              {renderFormularioAposentadoria()}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+                {renderFormularioAposentadoria()}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+
+        <div className="w-full lg:w-1/2 max-w-full">
+          <h3
+            className={`text-base xs:text-lg sm:text-xl font-semibold mb-3 text-center ${
+              isDarkMode ? "text-[#D6EFCD]" : "text-gray-800"
+            }`}
+          >
+            Projeção de Investimento
+          </h3>
+          <div
+            className={`chart-container border rounded-lg p-3 ${
+              isDarkMode ? "border-[#EDFDFD]" : "border-gray-300"
+            }`}
+            style={{ height: "100%", minHeight: "200px", maxHeight: "60vh" }}
+          >
+            <canvas ref={chartRef}></canvas>
+          </div>
+        </div>
+      </div>
     </section>
   );
-};
-
-const CalculadoraWithTheme: React.FC = () => {
-  const { isDarkMode } = useTheme();
-  return <Calculadora />;
 };
 
 export default Calculadora;
