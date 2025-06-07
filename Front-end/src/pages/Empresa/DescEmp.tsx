@@ -5,6 +5,7 @@ import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { useTheme } from "../../ThemeContext";
 import Resumo_Exec from "./Res_Exec";
+import Rentabilidade from "./Rentab";
 
 interface Dividend {
   paymentDate?: string;
@@ -367,7 +368,7 @@ const EmpresaDetalhesPage: React.FC = () => {
       
       <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
         isDarkMode ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white text-black"
-      }`}>
+       }`}>
         <h3 className={`text-lg font-semibold mb-8 ${isDarkMode ? "text-[#fff]" : "text-black"}`}>Rentabilidade {empresa.nome}</h3>
         <div className={`flex justify-between text-sm border-b ${
           isDarkMode ? "text-[#fff] border-[#fff]" : "text-gray-700 border-gray-500"

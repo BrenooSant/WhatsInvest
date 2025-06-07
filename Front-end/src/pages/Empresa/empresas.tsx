@@ -379,11 +379,11 @@ export default function EmpresaLista() {
               }
               role="button"
               tabIndex={0}
-              className={`border rounded-2xl p-8 shadow-sm w-full max-w-[540px] h-[200px] ${
+              className={`border rounded-2xl p-8 shadow-md w-full max-w-[540px] h-[200px] ${
                 isDarkMode
                   ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white border-gray-300 text-black"
               }`}
-            >
+              >
               <div className="flex justify-between items-start mb-2 ml-2">
                 <div className="max-w-[70%]">
                   <h2

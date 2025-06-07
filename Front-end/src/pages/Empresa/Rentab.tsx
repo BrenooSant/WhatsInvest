@@ -1,0 +1,106 @@
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+
+const Rentabilidade = ({ empresa, isDarkMode }) => {
+  const [rentabilidades, setRentabilidades] = useState({
+    '1 ano': null,
+    '9 meses': null,
+    '6 meses': null,
+    '3 meses': null,
+    '1 mês': null,
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const BRAPI_TOKEN = VITE_BRAPI_TOKEN
+
+  useEffect(() => {
+    const fetchRentabilidade = async () => {
+      try {
+        const response = await axios.get(
+          `https://brapi.dev/api/quote/${empresa.ticker}?range=1y&interval=1mo&fundamental=true=${BRAPI_TOKEN}`,
+        );
+
+        const historicalData = response.data.results[0]?.historicalDataPrice || [];
+        const today = new Date();
+        const periods = {
+          '1 ano': 12,
+          '9 meses': 9,
+          '6 meses': 6,
+          '3 meses': 3,
+          '1 mês': 1,
+        };
+
+        const rentabilidadeData = {};
+
+        Object.keys(periods).forEach((periodo) => {
+          const months = periods[periodo];
+          const pastDate = new Date(today);
+          pastDate.setMonth(today.getMonth() - months);
+
+          const closestData = historicalData.reduce((prev, curr) => {
+            const currDate = new Date(curr.date * 1000);
+            const prevDate = prev ? new Date(prev.date * 1000) : null;
+            return !prevDate || Math.abs(currDate - pastDate) < Math.abs(prevDate - pastDate) ? curr : prev;
+          }, null);
+
+          if (closestData && historicalData.length > 0) {
+            const currentPrice = historicalData[historicalData.length - 1].close;
+            const pastPrice = closestData.close;
+            const rentabilidade = ((currentPrice - pastPrice) / pastPrice * 100).toFixed(2);
+            rentabilidadeData[periodo] = rentabilidade;
+          } else {
+            rentabilidadeData[periodo] = 'N/D';
+          }
+        });
+
+        setRentabilidades(rentabilidadeData);
+        setLoading(false);
+      } catch (err) {
+        setError('Erro ao buscar dados de rentabilidade');
+        setLoading(false);
+      }
+    };
+
+    fetchRentabilidade();
+  }, [empresa.ticker]); 
+
+  return (
+    <div
+      className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
+        isDarkMode ? 'bg-[#27413c7f] border border-gray-300 text-white' : 'bg-white text-black'
+      }`}
+    >
+      <h3
+        className={`text-lg font-semibold mb-8 ${isDarkMode ? 'text-[#fff]' : 'text-black'}`}
+      >
+        Rentabilidade {empresa.nome}
+      </h3>
+      {loading && <p>Carregando...</p>}
+      {error && <p className="text-red-500">{error}</p>}
+      {!loading && !error && (
+        <div
+          className={`flex justify-between text-sm border-b ${
+            isDarkMode ? 'text-[#fff] border-[#fff]' : 'text-gray-700 border-gray-500'
+          }`}
+        >
+          {['1 ano', '9 meses', '6 meses', '3 meses', '1 mês'].map((periodo) => (
+            <div key={periodo} className="text-center">
+              <span>{periodo}</span>
+              <p
+                className={`mt-2 ${
+                  rentabilidades[periodo] && Number(rentabilidades[periodo]) >= 0
+                    ? 'text-green-500'
+                    : 'text-red-500'
+                }`}
+              >
+                {rentabilidades[periodo] ? `${rentabilidades[periodo]}%` : 'N/D'}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Rentabilidade;
