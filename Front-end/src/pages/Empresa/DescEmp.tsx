@@ -366,17 +366,8 @@ const EmpresaDetalhesPage: React.FC = () => {
         </div>
       </div>
       
-      <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
-        isDarkMode ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white text-black"
-       }`}>
-        <h3 className={`text-lg font-semibold mb-8 ${isDarkMode ? "text-[#fff]" : "text-black"}`}>Rentabilidade {empresa.nome}</h3>
-        <div className={`flex justify-between text-sm border-b ${
-          isDarkMode ? "text-[#fff] border-[#fff]" : "text-gray-700 border-gray-500"
-        }`}>
-          {["1 ano ", "9 meses", "6 meses", "3 meses", "1 mês"].map((periodo) => (
-            <span key={periodo}>{periodo}</span>))}
-        </div>
-      </div>
+      <Rentabilidade empresa={empresa} isDarkMode={isDarkMode} />
+
 
       {financialData.length > 0 ? (
         <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${
