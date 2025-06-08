@@ -192,7 +192,7 @@ export default function EmpresaLista() {
   };
 
   const formatValor = (valor: number | null, isPercent = false) => {
-    if (valor === null) return "N/A";
+    if (valor === null) return "00,00";
     return isPercent
       ? `${valor.toFixed(2).replace(".", ",")}%`
       : valor.toFixed(2).replace(".", ",");
