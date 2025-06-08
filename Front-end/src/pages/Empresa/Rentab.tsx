@@ -9,18 +9,28 @@ const Rentabilidade = ({ empresa, isDarkMode }) => {
     '3 meses': null,
     '1 mês': null,
   });
+  const [roe, setRoe] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const BRAPI_TOKEN = VITE_BRAPI_TOKEN
+  const BRAPI_TOKEN = import.meta.env.VITE_BRAPI_TOKEN;
 
   useEffect(() => {
     const fetchRentabilidade = async () => {
       try {
         const response = await axios.get(
-          `https://brapi.dev/api/quote/${empresa.ticker}?range=1y&interval=1mo&fundamental=true=${BRAPI_TOKEN}`,
+          `https://brapi.dev/api/quote/${empresa.ticker}?range=1y&interval=1mo&fundamental=true&token=${BRAPI_TOKEN}`
         );
 
-        const historicalData = response.data.results[0]?.historicalDataPrice || [];
+        const data = response.data.results[0];
+        const historicalData = data?.historicalDataPrice || [];
+        const fundamentals = data?.fundamentals;
+
+        // ROE atual (pode ser string, então convertemos)
+        if (fundamentals?.roe) {
+          const roeValue = parseFloat(fundamentals.roe).toFixed(2);
+          setRoe(roeValue);
+        }
+
         const today = new Date();
         const periods = {
           '1 ano': 12,
@@ -62,7 +72,7 @@ const Rentabilidade = ({ empresa, isDarkMode }) => {
     };
 
     fetchRentabilidade();
-  }, [empresa.ticker]); 
+  }, [empresa.ticker]);
 
   return (
     <div
@@ -75,29 +85,34 @@ const Rentabilidade = ({ empresa, isDarkMode }) => {
       >
         Rentabilidade {empresa.nome}
       </h3>
+
       {loading && <p>Carregando...</p>}
       {error && <p className="text-red-500">{error}</p>}
+
       {!loading && !error && (
-        <div
-          className={`flex justify-between text-sm border-b ${
-            isDarkMode ? 'text-[#fff] border-[#fff]' : 'text-gray-700 border-gray-500'
-          }`}
-        >
-          {['1 ano', '9 meses', '6 meses', '3 meses', '1 mês'].map((periodo) => (
-            <div key={periodo} className="text-center">
-              <span>{periodo}</span>
-              <p
-                className={`mt-2 ${
-                  rentabilidades[periodo] && Number(rentabilidades[periodo]) >= 0
-                    ? 'text-green-500'
-                    : 'text-red-500'
-                }`}
-              >
-                {rentabilidades[periodo] ? `${rentabilidades[periodo]}%` : 'N/D'}
-              </p>
-            </div>
-          ))}
-        </div>
+        <>
+          <div
+            className={`flex justify-between text-sm  pb-4 ${
+              isDarkMode ? 'text-[#fff] border-[#fff]' : 'text-gray-700 border-gray-500'
+            }`}
+          >
+            {['1 ano', '9 meses', '6 meses', '3 meses', '1 mês'].map((periodo) => (
+              <div key={periodo} className="text-center ">
+                <span>{periodo}</span>
+                <p
+                  className={`mt-2 ${
+                    rentabilidades[periodo] && Number(rentabilidades[periodo]) >= 0
+                      ? 'text-green-500'
+                      : 'text-red-500'
+                  }`}
+                >
+                  {rentabilidades[periodo] ? `${rentabilidades[periodo]}%` : 'N/D'}
+                </p>
+              </div>
+            ))}
+          </div>
+
+        </>
       )}
     </div>
   );
