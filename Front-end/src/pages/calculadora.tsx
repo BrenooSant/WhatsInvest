@@ -66,110 +66,106 @@ const Calculadora: React.FC = () => {
   };
 
   const updateChart = () => {
-  if (!chartRef.current) return;
+    if (!chartRef.current) return;
 
-  const periodos = [12, 24, 36, 48, 60, 120, 240, 360];
-  const resultados = periodos.map((p) => calcularJuros(p));
+    const periodos = [12, 24, 36, 48, 60, 120, 240, 360];
+    const resultados = periodos.map((p) => calcularJuros(p));
 
-  if (chartInstanceRef.current) {
-    chartInstanceRef.current.destroy();
-  }
+    if (chartInstanceRef.current) {
+      chartInstanceRef.current.destroy();
+    }
 
-  const ajustarValor = (val: number) => (val > 0 ? val : 1);
+    const ajustarValor = (val: number) => (val > 0 ? val : 1);
 
-  chartInstanceRef.current = new Chart(chartRef.current, {
-    type: "bar",
-    data: {
-      labels: ["1 ano", "2 anos", "3 anos", "4 anos", "5 anos", "10 anos", "20 anos", "30 anos"],
-      datasets: [
-        {
-          label: "Valor Final (R$)",
-          data: resultados.map((r) => ajustarValor(parseFloat(r.valorFinal || "0"))),
-          backgroundColor: isDarkMode ? "rgba(0, 255, 81, 0.6)" : "rgba(34, 197, 94, 0.6)",
-          borderColor: isDarkMode ? "gray-300" : "rgba(34, 197, 94, 1)",
-          borderWidth: 1,
-        },
-        {
-          label: "Valor Investido (R$)",
-          data: resultados.map((r) => ajustarValor(parseFloat(r.valorInvestido || "0"))),
-          backgroundColor: isDarkMode ? "rgba(59, 130, 246, 0.6)" : "rgba(37, 99, 235, 0.6)",
-          borderColor: isDarkMode ? "rgba(59, 130, 246, 1)" : "rgba(37, 99, 235, 1)",
-          borderWidth: 1,
-        },
-        {
-          label: "Juros Acumulados (R$)",
-          data: resultados.map((r) => ajustarValor(parseFloat(r.jurosAcumulado || "0"))),
-          backgroundColor: isDarkMode ? "rgba(255, 255, 255, 0.6)" : "rgba(107, 114, 128, 0.6)",
-          borderColor: isDarkMode ? "rgba(255, 255, 255, 1)" : "rgba(107, 114, 128, 1)",
-          borderWidth: 1,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        y: {
-          type: "logarithmic",
-          min: 1,
-          title: {
-            display: true,
-            text: "Valor (R$)",
-            color: isDarkMode ? "#FFFFFF" : "#000000",
-            font: { size: window.innerWidth < 640 ? 12 : 16 },
+    chartInstanceRef.current = new Chart(chartRef.current, {
+      type: "bar",
+      data: {
+        labels: ["1 ano", "2 anos", "3 anos", "4 anos", "5 anos", "10 anos", "20 anos", "30 anos"],
+        datasets: [
+          {
+            label: "Valor Final (R$)",
+            data: resultados.map((r) => ajustarValor(parseFloat(r.valorFinal || "0"))),
+            backgroundColor: isDarkMode ? "rgba(0, 255, 81, 0.6)" : "rgba(34, 197, 94, 0.6)",
+            borderColor: isDarkMode ? "gray-300" : "rgba(34, 197, 94, 1)",
+            borderWidth: 1,
           },
-          ticks: {
-            color: isDarkMode ? "#FFFFFF" : "#000000",
-            font: { size: window.innerWidth < 640 ? 10 : 12 },
-            maxTicksLimit: 5, // Reduces the number of horizontal grid lines
-            callback: (value) => {
-              // Formata os valores do eixo Y com separador de milhar
-              const num = Number(value);
-              return num >= 1000
-                ? num.toLocaleString()
-                : num.toString();
+          {
+            label: "Valor Investido (R$)",
+            data: resultados.map((r) => ajustarValor(parseFloat(r.valorInvestido || "0"))),
+            backgroundColor: isDarkMode ? "rgba(59, 130, 246, 0.6)" : "rgba(37, 99, 235, 0.6)",
+            borderColor: isDarkMode ? "rgba(59, 130, 246, 1)" : "rgba(37, 99, 235, 1)",
+            borderWidth: 1,
+          },
+          {
+            label: "Juros Acumulados (R$)",
+            data: resultados.map((r) => ajustarValor(parseFloat(r.jurosAcumulado || "0"))),
+            backgroundColor: isDarkMode ? "rgba(255, 255, 255, 0.6)" : "rgba(107, 114, 128, 0.6)",
+            borderColor: isDarkMode ? "rgba(255, 255, 255, 1)" : "rgba(107, 114, 128, 1)",
+            borderWidth: 1,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            type: "logarithmic",
+            min: 1,
+            title: {
+              display: true,
+              text: "Valor (R$)",
+              color: isDarkMode ? "#FFFFFF" : "#000000",
+              font: { size: window.innerWidth < 640 ? 12 : 16 },
+            },
+            ticks: {
+              color: isDarkMode ? "#FFFFFF" : "#000000",
+              font: { size: window.innerWidth < 640 ? 10 : 12 },
+              maxTicksLimit: 5,
+              callback: (value) => {
+                const num = Number(value);
+                return num >= 1000 ? num.toLocaleString() : num.toString();
+              },
+            },
+            grid: {
+              color: isDarkMode ? "#ffffff" : "rgba(0, 0, 0, 0.1)",
             },
           },
-          grid: {
-            color: isDarkMode ? "#ffffff" : "rgba(0, 0, 0, 0.1)",
+          x: {
+            title: {
+              display: true,
+              text: "Período",
+              color: isDarkMode ? "#FFFFFF" : "#000000",
+              font: { size: window.innerWidth < 640 ? 12 : 16 },
+            },
+            ticks: {
+              color: isDarkMode ? "#FFFFFF" : "#000000",
+              font: { size: window.innerWidth < 640 ? 10 : 12 },
+            },
+            grid: {
+              display: false,
+            },
           },
         },
-        x: {
-          title: {
-            display: true,
-            text: "Período",
-            color: isDarkMode ? "#FFFFFF" : "#000000",
-            font: { size: window.innerWidth < 640 ? 12 : 16 },
+        plugins: {
+          legend: {
+            labels: {
+              color: isDarkMode ? "#FFFFFF" : "#000000",
+              font: { size: window.innerWidth < 640 ? 10 : 12 },
+            },
           },
-          ticks: {
-            color: isDarkMode ? "#FFFFFF" : "#000000",
-            font: { size: window.innerWidth < 640 ? 10 : 12 },
-          },
-          grid: {
-            display: false,
-          },
-        },
-      },
-      plugins: {
-        legend: {
-          labels: {
-            color: isDarkMode ? "#FFFFFF" : "#000000",
-            font: { size: window.innerWidth < 640 ? 10 : 12 },
-          },
-        },
-        tooltip: {
-          callbacks: {
-            label: (context) => {
-              const value = context.parsed.y;
-              return `${context.dataset.label}: R$${value.toFixed(2).replace(".", ",")}`;
+          tooltip: {
+            callbacks: {
+              label: (context) => {
+                const value = context.parsed.y;
+                return `${context.dataset.label}: R$${value.toFixed(2).replace(".", ",")}`;
+              },
             },
           },
         },
       },
-    },
-  });
-};
-
+    });
+  };
 
   const handleCalcularJuros = () => {
     const result = calcularJuros();
@@ -252,46 +248,48 @@ const Calculadora: React.FC = () => {
       />
 
       <div className="flex flex-col sm:flex-row items-center gap-2 w-full overflow-x-hidden">
-  <p
-    className={`sm:basis-1/2 w-full font-medium text-xs xs:text-sm sm:text-base border rounded-md p-2 text-center sm:text-left ${
-      isDarkMode
-        ? "border-[#EDFDFD] bg-[#27413C] text-[#D6EFCD]"
-        : "border-gray-600 bg-white text-black"
-    }`}
-  >
-    Tempo de contribuição
-  </p>
-  <div className="sm:basis-1/2 flex gap-2 w-full min-w-0">
-    <input
-      type="number"
-      value={anosContrib}
-      onChange={(e) => setAnosContrib(e.target.value)}
-      className={`w-1/2 min-w-0 border rounded-md p-2 focus:outline-none text-xs xs:text-sm sm:text-base ${
-        isDarkMode
-          ? "border-[#EDFDFD] bg-[#27413C] text-white"
-          : "border-gray-600 bg-white text-black"
-      } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
-      placeholder="Anos"
-      aria-label="Anos de contribuição"
-    />
-    <input
-      type="number"
-      value={mesesContrib}
-      onChange={(e) => setMesesContrib(e.target.value)}
-      className={`w-1/2 min-w-0 border rounded-md p-2 focus:outline-none text-xs xs:text-sm sm:text-base ${
-        isDarkMode
-          ? "border-[#EDFDFD] bg-[#27413C] text-white"
-          : "border-gray-600 bg-white text-black"
-      } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
-      placeholder="Meses"
-      aria-label="Meses de contribuição"
-    />
-  </div>
-</div>
+        <p
+          className={`sm:basis-1/2 w-full font-medium text-xs xs:text-sm sm:text-base border rounded-md p-2 text-center sm:text-left ${
+            isDarkMode
+              ? "border-[#EDFDFD] bg-[#27413C] text-[#D6EFCD]"
+              : "border-gray-600 bg-white text-black"
+          }`}
+        >
+          Tempo de contribuição
+        </p>
+        <div className="sm:basis-1/2 flex gap-2 w-full min-w-0">
+          <input
+            type="number"
+            value={anosContrib}
+            onChange={(e) => setAnosContrib(e.target.value)}
+            className={`w-1/2 min-w-0 border rounded-md p-2 focus:outline-none text-xs xs:text-sm sm:text-base ${
+              isDarkMode
+                ? "border-[#EDFDFD] bg-[#27413C] text-white"
+                : "border-gray-600 bg-white textddagger"
+            } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+            placeholder="Anos"
+            aria-label="Anos de contribuição"
+          />
+          <input
+            type="number"
+            value={mesesContrib}
+            onChange={(e) => setMesesContrib(e.target.value)}
+            className={`w-1/2 min-w-0 border rounded-md p-2 focus:outline-none text-xs xs
+
+:text-sm sm:text-base ${
+              isDarkMode
+                ? "border-[#EDFDFD] bg-[#27413C] text-white"
+                : "border-gray-600 bg-white text-black"
+            } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
+            placeholder="Meses"
+            aria-label="Meses de contribuição"
+          />
+        </div>
+      </div>
       <button
         onClick={calcularAposentadoria}
         className={`bg-[#16a844] text-white font-bold py-3 mt-3 rounded-full w-full max-w-full min-h-[48px] hover:transition-colors ${
-          isDarkMode ? "hover:bg-[#00FF51] border" : "hover:bg-green-600"
+          isDarkMode ? "hover:bg-[#00FF51]" : "hover:bg-green-600"
         } focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
         aria-label="Calcular aposentadoria"
       >
@@ -355,7 +353,7 @@ const Calculadora: React.FC = () => {
     >
       <div className="flex justify-center mb-3">
         <h2
-          className={`calculadora-title text-lg xs:text-xl sm:text-2xl md:text-3xl font-extrabold text-center leading-tight ${
+          className={`calculadora-title text-lg -mt-7 xs:text-xl sm:text-2xl md:text-3xl font-extrabold text-center leading-tight ${
             isDarkMode ? "text-[#D6EFCD]" : ""
           }`}
         >
@@ -364,9 +362,10 @@ const Calculadora: React.FC = () => {
         </h2>
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-4 xs:gap-6 px-2 xs:px-4 sm:px-6 h-auto">
+      <div className="flex flex-col items-center gap-4 xs:gap-6 px-2 xs:px-4 sm:px-6 h-auto">
+        {/* Formulário da Calculadora */}
         <motion.div
-          className={`p-3 xs:p-4 sm:p-5 rounded-xl shadow-2xl w-full lg:w-1/2 border relative overflow-auto ${
+          className={`p-3 xs:p-4 sm:p-5 rounded-xl shadow-lg w-full max-w-2xl border relative overflow-auto ${
             isDarkMode ? "bg-[#27413cfe] border-[#EDFDFD]" : "bg-white border-gray-300"
           }`}
           initial={{ opacity: 1 }}
@@ -483,7 +482,7 @@ const Calculadora: React.FC = () => {
                 <button
                   onClick={handleCalcularJuros}
                   className={`bg-[#16a844] text-white font-bold py-3 mt-3 rounded-full w-full max-w-full min-h-[48px] hover:transition-colors ${
-                    isDarkMode ? "hover:bg-[#00FF51] border" : "hover:bg-green-600"
+                    isDarkMode ? "hover:bg-[#00FF51]" : "hover:bg-green-600"
                   } focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
                   aria-label="Calcular juros compostos"
                 >
@@ -541,23 +540,26 @@ const Calculadora: React.FC = () => {
           </AnimatePresence>
         </motion.div>
 
-        <div className="w-full lg:w-1/2 max-w-full">
-          <h3
-            className={`text-base xs:text-lg sm:text-xl font-semibold mb-3 text-center ${
-              isDarkMode ? "text-[#D6EFCD]" : "text-gray-800"
-            }`}
-          >
-            Projeção de Investimento
-          </h3>
-          <div
-            className={`chart-container border rounded-lg p-3 ${
-              isDarkMode ? "border-[#EDFDFD]" : "border-gray-300"
-            }`}
-            style={{ height: "100%", minHeight: "200px", maxHeight: "60vh" }}
-          >
-            <canvas ref={chartRef}></canvas>
+        {/* Gráfico */}
+        {modo === "juros" && (
+          <div className="w-full max-w-2xl mt-10">
+            <h2
+              className={`calculadora-title text-lg -mt-5 mb-5 xs:text-xl sm:text-2xl md:text-2xl font-extrabold text-center leading-tight ${
+            isDarkMode ? "text-[#D6EFCD]" : ""
+          }`}
+            >
+              Projeção de Investimento
+            </h2>
+            <div
+              className={`chart-container border rounded-lg p-3 ${
+                isDarkMode ? "border-[#EDFDFD]" : "border-gray-300"
+              }`}
+              style={{ height: "100%", minHeight: "400px", maxHeight: "80vh" }}
+            >
+              <canvas ref={chartRef}></canvas>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </section>
   );
