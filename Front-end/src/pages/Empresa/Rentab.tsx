@@ -25,7 +25,7 @@ const Rentabilidade = ({ empresa, isDarkMode }) => {
         const historicalData = data?.historicalDataPrice || [];
         const fundamentals = data?.fundamentals;
 
-        // ROE atual (pode ser string, então convertemos)
+        // ROE atual
         if (fundamentals?.roe) {
           const roeValue = parseFloat(fundamentals.roe).toFixed(2);
           setRoe(roeValue);
@@ -76,43 +76,42 @@ const Rentabilidade = ({ empresa, isDarkMode }) => {
 
   return (
     <div
-      className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
+      className={`rounded-lg shadow-md p-4 sm:p-6 md:p-8 w-full max-w-6xl mx-auto ${
         isDarkMode ? 'bg-[#27413c7f] border border-gray-300 text-white' : 'bg-white text-black'
       }`}
     >
       <h3
-        className={`text-lg font-semibold mb-8 ${isDarkMode ? 'text-[#fff]' : 'text-black'}`}
+        className={`text-base sm:text-lg md:text-xl font-semibold mb-4 sm:mb-6 md:mb-8 ${
+          isDarkMode ? 'text-white' : 'text-black'
+        }`}
       >
         Rentabilidade {empresa.nome}
       </h3>
 
-      {loading && <p>Carregando...</p>}
-      {error && <p className="text-red-500">{error}</p>}
+      {loading && <p className="text-center">Carregando...</p>}
+      {error && <p className="text-red-500 text-center">{error}</p>}
 
       {!loading && !error && (
-        <>
-          <div
-            className={`flex justify-between text-sm  pb-4 ${
-              isDarkMode ? 'text-[#fff] border-[#fff]' : 'text-gray-700 border-gray-500'
-            }`}
-          >
-            {['1 ano', '9 meses', '6 meses', '3 meses', '1 mês'].map((periodo) => (
-              <div key={periodo} className="text-center ">
-                <span>{periodo}</span>
-                <p
-                  className={`mt-2 ${
-                    rentabilidades[periodo] && Number(rentabilidades[periodo]) >= 0
-                      ? 'text-green-500'
-                      : 'text-red-500'
-                  }`}
-                >
-                  {rentabilidades[periodo] ? `${rentabilidades[periodo]}%` : 'N/D'}
-                </p>
-              </div>
-            ))}
-          </div>
-
-        </>
+        <div
+          className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 sm:gap-6 pb-4 ${
+            isDarkMode ? 'text-white' : 'text-gray-700'
+          }`}
+        >
+          {['1 ano', '9 meses', '6 meses', '3 meses', '1 mês'].map((periodo) => (
+            <div key={periodo} className="text-center">
+              <span className="text-xs sm:text-sm md:text-base">{periodo}</span>
+              <p
+                className={`mt-1 sm:mt-2 text-sm sm:text-base ${
+                  rentabilidades[periodo] && Number(rentabilidades[periodo]) >= 0
+                    ? 'text-green-500'
+                    : 'text-red-500'
+                }`}
+              >
+                {rentabilidades[periodo] ? `${rentabilidades[periodo]}%` : 'N/D'}
+              </p>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
