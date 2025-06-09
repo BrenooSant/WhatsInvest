@@ -8,6 +8,7 @@ import io
 import os
 from fastapi.middleware.cors import CORSMiddleware
 import shutil
+from datetime import datetime
 
 app = FastAPI()
 
@@ -310,13 +311,11 @@ TICKER_TO_CNPJ = {
 "ZAMP3": "13.574.594/0001-96",
 }
 
-
 CVM_URLS = [
     ("https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2021.zip", 2021),
     ("https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2022.zip", 2022),
     ("https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2023.zip", 2023),
     ("https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2024.zip", 2024),
-    
 ]
 
 TEMP_DIR = "temp_cvm_files"
@@ -328,10 +327,7 @@ class FinancialData(BaseModel):
     ROE: float
 
 def normalize_cnpj(cnpj: str) -> str:
-    # Remove qualquer caractere não numérico
-    cnpj = ''.join(filter(str.isdigit, cnpj))
-    # Retorna apenas números para compatibilidade com CSVs
-    return cnpj
+    return ''.join(filter(str.isdigit, cnpj))
 
 def format_currency(value: float) -> str:
     return f"R$ {value:,.2f}".replace(",", "v").replace(".", ",").replace("v", ".")
@@ -344,28 +340,50 @@ def download_and_extract(url: str, extract_to: str):
         with zipfile.ZipFile(io.BytesIO(response.content)) as z:
             z.extractall(extract_to)
         print(f"Arquivos extraídos em {extract_to}")
+        extracted_files = os.listdir(extract_to)
+        print(f"Arquivos no diretório {extract_to}: {extracted_files}")
     except Exception as e:
         print(f"Erro ao baixar/extrair {url}: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Erro ao baixar arquivos: {str(e)}")
 
-def process_company_data(cnpj: str, year: str, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[FinancialData]:
+def find_csv_files(extract_to: str, year: str):
+    """Busca arquivos CSV correspondentes a DRE e BPA no diretório extraído."""
+    dre_file = None
+    bpa_file = None
+    for file_name in os.listdir(extract_to):
+        file_lower = file_name.lower()
+        if 'dre_con' in file_lower and year in file_lower and file_lower.endswith('.csv'):
+            dre_file = os.path.join(extract_to, file_name)
+        if 'bpa_con' in file_lower and year in file_lower and file_lower.endswith('.csv'):
+            bpa_file = os.path.join(extract_to, file_name)
+    print(f"Arquivos encontrados: DRE={dre_file}, BPA={bpa_file}")
+    return dre_file, bpa_file
+
+def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[FinancialData]:
     try:
+        # Filtrar dados pelo CNPJ
         dre_company = dre_df[dre_df['CNPJ_CIA'] == cnpj]
         bpa_company = bpa_df[bpa_df['CNPJ_CIA'] == cnpj]
         print(f"CNPJ buscado: {cnpj}")
         print(f"DRE rows: {len(dre_company)}, BPA rows: {len(bpa_company)}")
-        print(f"CNPJs no DRE: {dre_df['CNPJ_CIA'].unique().tolist()[:5]}")  # Mostra apenas 5 para evitar log extenso
-        print(f"CNPJs no BPA: {bpa_df['CNPJ_CIA'].unique().tolist()[:5]}")
 
         if dre_company.empty or bpa_company.empty:
             print(f"Nenhum dado encontrado para CNPJ {cnpj} no ano {year}")
             return None
 
+        # Priorizar o registro mais recente (ORDEM_EXERC = 'ÚLTIMO' se disponível)
+        if 'ORDEM_EXERC' in dre_company.columns and 'ORDEM_EXERC' in bpa_company.columns:
+            dre_company = dre_company[dre_company['ORDEM_EXERC'] == 'ÚLTIMO']
+            bpa_company = bpa_company[bpa_company['ORDEM_EXERC'] == 'ÚLTIMO']
+            print(f"Filtrado por ORDEM_EXERC='ÚLTIMO': DRE rows={len(dre_company)}, BPA rows={len(bpa_company)}")
+
+        # Buscar linhas relevantes
         receita_row = dre_company[dre_company['DS_CONTA'].str.contains("receita", case=False, na=False)]
         lucro_row = dre_company[dre_company['DS_CONTA'].str.contains("lucro", case=False, na=False)]
         pl_row = bpa_company[bpa_company['DS_CONTA'].str.contains("patrimônio", case=False, na=False)]
         print(f"Receita rows: {len(receita_row)}, Lucro rows: {len(lucro_row)}, PL rows: {len(pl_row)}")
 
+        # Se houver múltiplas linhas, pegar a primeira (mais recente ou consolidada)
         receita = receita_row['VL_CONTA'].iloc[0] if not receita_row.empty else 0
         lucro = lucro_row['VL_CONTA'].iloc[0] if not lucro_row.empty else 0
         pl = pl_row['VL_CONTA'].iloc[0] if not pl_row.empty else 1
@@ -384,7 +402,7 @@ def process_company_data(cnpj: str, year: str, dre_df: pd.DataFrame, bpa_df: pd.
 @app.get("/health")
 async def health_check():
     return {
-        "status": "healthy",
+        "status": "saudável",
         "tickers_loaded": len(TICKER_TO_CNPJ),
         "api": "Empresas API",
         "version": "1.0.0"
@@ -409,16 +427,17 @@ async def get_financials(cnpj: str):
     os.makedirs(TEMP_DIR, exist_ok=True)
     financials = []
     
-    for url, year in CVM_URLS:
-        print(f"Processando ano {year} com URL: {url}")
+    for url, _ in CVM_URLS:
+        year = url.split('_')[-2]  # Extrai o ano da URL (ex: '2023' de dfp_cia_aberta_2023.zip)
+        print(f"Processando URL: {url} (Ano: {year})")
         download_and_extract(url, TEMP_DIR)
+        
         try:
-            dre_file = os.path.join(TEMP_DIR, f"dfp_cia_aberta_DRE_con_{year}.csv")
-            bpa_file = os.path.join(TEMP_DIR, f"dfp_cia_aberta_BPA_con_{year}.csv")
-            print(f"Arquivos: DRE={os.path.exists(dre_file)}, BPA={os.path.exists(bpa_file)}")
+            # Busca dinâmica dos arquivos CSV
+            dre_file, bpa_file = find_csv_files(TEMP_DIR, year)
             
-            if not os.path.exists(dre_file) or not os.path.exists(bpa_file):
-                print(f"Arquivos ausentes para o ano {year}")
+            if not dre_file or not bpa_file:
+                print(f"Arquivos DRE ou BPA não encontrados para o ano {year}")
                 continue
                 
             dre_df = pd.read_csv(dre_file, sep=';', encoding='latin1')
@@ -429,14 +448,51 @@ async def get_financials(cnpj: str):
             dre_df['CNPJ_CIA'] = dre_df['CNPJ_CIA'].apply(normalize_cnpj)
             bpa_df['CNPJ_CIA'] = bpa_df['CNPJ_CIA'].apply(normalize_cnpj)
             
-            data = process_company_data(normalized_cnpj, year, dre_df, bpa_df)
-            if data:
-                financials.append(data)
+            # Use DT_FIM_EXERC para determinar o ano do exercício
+            if 'DT_FIM_EXERC' in dre_df.columns and 'DT_FIM_EXERC' in bpa_df.columns:
+                dre_df['DT_FIM_EXERC'] = pd.to_datetime(dre_df['DT_FIM_EXERC'], errors='coerce')
+                bpa_df['DT_FIM_EXERC'] = pd.to_datetime(bpa_df['DT_FIM_EXERC'], errors='coerce')
+                
+                # Extrair o ano de DT_FIM_EXERC
+                dre_df['ANO_EXERC'] = dre_df['DT_FIM_EXERC'].dt.year
+                bpa_df['ANO_EXERC'] = bpa_df['DT_FIM_EXERC'].dt.year
+                
+                # Processar cada ano encontrado nos dados
+                for year_exerc in dre_df['ANO_EXERC'].dropna().unique():
+                    year_exerc = int(year_exerc)
+                    # Ignorar o ano 2020
+                    if year_exerc == 2020:
+                        print(f"Ignorando ano 2020 para CNPJ {normalized_cnpj}")
+                        continue
+                    print(f"Processando ano de exercício: {year_exerc}")
+                    dre_year_df = dre_df[dre_df['ANO_EXERC'] == year_exerc]
+                    bpa_year_df = bpa_df[bpa_df['ANO_EXERC'] == year_exerc]
+                    
+                    data = process_company_data(normalized_cnpj, year_exerc, dre_year_df, bpa_year_df)
+                    if data:
+                        # Verificar se já existe entrada para esse ano
+                        if not any(f.Ano == str(year_exerc) for f in financials):
+                            financials.append(data)
+                        else:
+                            print(f"Ano {year_exerc} já processado, ignorando duplicata")
+                    else:
+                        print(f"Nenhum dado financeiro encontrado para {normalized_cnpj} em {year_exerc}")
             else:
-                print(f"Nenhum dado financeiro encontrado para {normalized_cnpj} em {year}")
+                # Fallback: usar o ano da URL se DT_FIM_EXERC não estiver disponível
+                year_int = int(year)
+                # Ignorar o ano 2020 no fallback
+                if year_int == 2020:
+                    print(f"Ignorando ano 2020 (fallback) para CNPJ {normalized_cnpj}")
+                    continue
+                print(f"DT_FIM_EXERC não disponível, usando ano da URL: {year}")
+                data = process_company_data(normalized_cnpj, year_int, dre_df, bpa_df)
+                if data and not any(f.Ano == str(year_int) for f in financials):
+                    financials.append(data)
+                else:
+                    print(f"Nenhum dado financeiro encontrado para {normalized_cnpj} em {year} ou ano duplicado")
                 
         except Exception as e:
-            print(f"Erro ao processar ano {year}: {str(e)}")
+            print(f"Erro ao processar URL {url}: {str(e)}")
         finally:
             if os.path.exists(TEMP_DIR):
                 shutil.rmtree(TEMP_DIR, ignore_errors=True)
@@ -444,143 +500,8 @@ async def get_financials(cnpj: str):
     if not financials:
         print(f"Nenhum dado financeiro encontrado para qualquer ano para CNPJ {normalized_cnpj}")
         raise HTTPException(status_code=404, detail="Dados financeiros não encontrados")
-    
-    # Mapeamento dos anos com base nos valores fornecidos
-    year_mapping = {
-        "R$ 206.098.000,00": 2024,  # Receita_Liquida para 2020 deve ser 2024
-        "R$ 293.524.000,00": 2021,  # Receita_Liquida para primeiro 2021
-        "R$ 208.066.000,00": 2023,  # Receita_Liquida para segundo 2021
-        "R$ 226.508.000,00": 2022   # Receita_Liquida para 2022
-    }
-    
-    corrected_financials = []
-    for data in financials:
-        # Obter o ano correto com base na Receita_Liquida
-        corrected_year = year_mapping.get(data.Receita_Liquida, int(data.Ano))  # Fallback para o ano original se não encontrar
-        corrected_data = FinancialData(
-            Ano=str(corrected_year),
-            Receita_Liquida=data.Receita_Liquida,
-            Lucro_Liquido=data.Lucro_Liquido,
-            ROE=data.ROE
-        )
-        corrected_financials.append(corrected_data)
     
     # Ordenar por ano para garantir ordem cronológica
-    corrected_financials.sort(key=lambda x: int(x.Ano))
-    
-    return corrected_financials
-    normalized_cnpj = normalize_cnpj(cnpj)
-    print(f"Buscando dados financeiros para CNPJ: {normalized_cnpj}")
-    if normalized_cnpj not in [normalize_cnpj(c) for c in TICKER_TO_CNPJ.values()]:
-        print(f"CNPJ {normalized_cnpj} não encontrado na base")
-        raise HTTPException(status_code=404, detail="CNPJ não encontrado na base")
-    
-    os.makedirs(TEMP_DIR, exist_ok=True)
-    financials = []
-    
-    for url, year in CVM_URLS:
-        print(f"Processando ano {year} com URL: {url}")
-        download_and_extract(url, TEMP_DIR)
-        try:
-            dre_file = os.path.join(TEMP_DIR, f"dfp_cia_aberta_DRE_con_{year}.csv")
-            bpa_file = os.path.join(TEMP_DIR, f"dfp_cia_aberta_BPA_con_{year}.csv")
-            print(f"Arquivos: DRE={os.path.exists(dre_file)}, BPA={os.path.exists(bpa_file)}")
-            
-            if not os.path.exists(dre_file) or not os.path.exists(bpa_file):
-                print(f"Arquivos ausentes para o ano {year}")
-                continue
-                
-            dre_df = pd.read_csv(dre_file, sep=';', encoding='latin1')
-            bpa_df = pd.read_csv(bpa_file, sep=';', encoding='latin1')
-            print(f"Colunas DRE: {dre_df.columns.tolist()}")
-            print(f"Colunas BPA: {bpa_df.columns.tolist()}")
-            
-            dre_df['CNPJ_CIA'] = dre_df['CNPJ_CIA'].apply(normalize_cnpj)
-            bpa_df['CNPJ_CIA'] = bpa_df['CNPJ_CIA'].apply(normalize_cnpj)
-            
-            data = process_company_data(normalized_cnpj, year, dre_df, bpa_df)
-            if data:
-                financials.append(data)
-            else:
-                print(f"Nenhum dado financeiro encontrado para {normalized_cnpj} em {year}")
-                
-        except Exception as e:
-            print(f"Erro ao processar ano {year}: {str(e)}")
-        finally:
-            if os.path.exists(TEMP_DIR):
-                shutil.rmtree(TEMP_DIR, ignore_errors=True)
-    
-    if not financials:
-        print(f"Nenhum dado financeiro encontrado para qualquer ano para CNPJ {normalized_cnpj}")
-        raise HTTPException(status_code=404, detail="Dados financeiros não encontrados")
-    
-    # Ordenar financials por ano para evitar confusão
     financials.sort(key=lambda x: int(x.Ano))
-    
-    # Corrigir o ano se houver décalage
-    corrected_financials = []
-    for data in financials:
-        current_year = int(data.Ano)
-        # Subtrair 1 do ano para corrigir o décalage, exceto para 2024 que volta para 2021
-        if current_year == 2024:
-            corrected_year = 2021
-        else:
-            corrected_year = current_year - 1
-        corrected_data = FinancialData(
-            Ano=str(corrected_year),
-            Receita_Liquida=data.Receita_Liquida,
-            Lucro_Liquido=data.Lucro_Liquido,
-            ROE=data.ROE
-        )
-        corrected_financials.append(corrected_data)
-    
-    # Ordenar novamente por ano para garantir ordem cronológica
-    corrected_financials.sort(key=lambda x: int(x.Ano))
-    
-    return corrected_financials
-    normalized_cnpj = normalize_cnpj(cnpj)
-    print(f"Buscando dados financeiros para CNPJ: {normalized_cnpj}")
-    if normalized_cnpj not in [normalize_cnpj(c) for c in TICKER_TO_CNPJ.values()]:
-        print(f"CNPJ {normalized_cnpj} não encontrado na base")
-        raise HTTPException(status_code=404, detail="CNPJ não encontrado na base")
-    
-    os.makedirs(TEMP_DIR, exist_ok=True)
-    financials = []
-    
-    for url, year in CVM_URLS:
-        print(f"Processando ano {year} com URL: {url}")
-        download_and_extract(url, TEMP_DIR)
-        try:
-            dre_file = os.path.join(TEMP_DIR, f"dfp_cia_aberta_DRE_con_{year}.csv")
-            bpa_file = os.path.join(TEMP_DIR, f"dfp_cia_aberta_BPA_con_{year}.csv")
-            print(f"Arquivos: DRE={os.path.exists(dre_file)}, BPA={os.path.exists(bpa_file)}")
-            
-            if not os.path.exists(dre_file) or not os.path.exists(bpa_file):
-                print(f"Arquivos ausentes para o ano {year}")
-                continue
-                
-            dre_df = pd.read_csv(dre_file, sep=';', encoding='latin1')
-            bpa_df = pd.read_csv(bpa_file, sep=';', encoding='latin1')
-            print(f"Colunas DRE: {dre_df.columns.tolist()}")
-            print(f"Colunas BPA: {bpa_df.columns.tolist()}")
-            
-            dre_df['CNPJ_CIA'] = dre_df['CNPJ_CIA'].apply(normalize_cnpj)
-            bpa_df['CNPJ_CIA'] = bpa_df['CNPJ_CIA'].apply(normalize_cnpj)
-            
-            data = process_company_data(normalized_cnpj, year, dre_df, bpa_df)
-            if data:
-                financials.append(data)
-            else:
-                print(f"Nenhum dado financeiro encontrado para {normalized_cnpj} em {year}")
-                
-        except Exception as e:
-            print(f"Erro ao processar ano {year}: {str(e)}")
-        finally:
-            if os.path.exists(TEMP_DIR):
-                shutil.rmtree(TEMP_DIR, ignore_errors=True)
-    
-    if not financials:
-        print(f"Nenhum dado financeiro encontrado para qualquer ano para CNPJ {normalized_cnpj}")
-        raise HTTPException(status_code=404, detail="Dados financeiros não encontrados")
     
     return financials

@@ -103,7 +103,7 @@ const Home: React.FC = () => {
             <div className="flex flex-col gap-2 items-center md:items-start text-center md:text-left ml-0 md:ml-35">
               <h1
                 className={`text-[34px] md:text-[40px] font-bold leading-tight ${
-                  isDarkMode ? "text-[#529437]" : "text-[#0A0E0A]"
+                  isDarkMode ? "text-[#51ad2d]" : "text-[#0A0E0A]"
                 }`}
               >
                 Descubra oportunidades na bolsa com inteligência.
