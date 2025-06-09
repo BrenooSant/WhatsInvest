@@ -1,17 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 
-const Rentabilidade = ({ empresa, isDarkMode }) => {
-  const [rentabilidades, setRentabilidades] = useState({
+// Interface para a propriedade empresa
+interface Empresa {
+  ticker: string;
+  nome: string;
+}
+
+// Interface para o estado rentabilidades
+interface Rentabilidades {
+  [key: string]: string | null; // Permite indexação por string
+}
+
+const Rentabilidade = ({ empresa, isDarkMode }: { empresa: Empresa; isDarkMode: boolean }) => {
+  const [rentabilidades, setRentabilidades] = useState<Rentabilidades>({
     '1 ano': null,
     '9 meses': null,
     '6 meses': null,
     '3 meses': null,
     '1 mês': null,
   });
-  const [roe, setRoe] = useState(null);
+  const [roe, setRoe] = useState<string | null>(null); // Tipo ajustado para string | null
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
   const BRAPI_TOKEN = import.meta.env.VITE_BRAPI_TOKEN;
 
   useEffect(() => {
@@ -22,7 +33,7 @@ const Rentabilidade = ({ empresa, isDarkMode }) => {
         );
 
         const data = response.data.results[0];
-        const historicalData = data?.historicalDataPrice || [];
+        const historicalData: { date: number; close: number }[] = data?.historicalDataPrice || [];
         const fundamentals = data?.fundamentals;
 
         // ROE atual
@@ -32,7 +43,7 @@ const Rentabilidade = ({ empresa, isDarkMode }) => {
         }
 
         const today = new Date();
-        const periods = {
+        const periods: { [key: string]: number } = {
           '1 ano': 12,
           '9 meses': 9,
           '6 meses': 6,
@@ -40,18 +51,23 @@ const Rentabilidade = ({ empresa, isDarkMode }) => {
           '1 mês': 1,
         };
 
-        const rentabilidadeData = {};
+        const rentabilidadeData: Rentabilidades = {};
 
         Object.keys(periods).forEach((periodo) => {
           const months = periods[periodo];
           const pastDate = new Date(today);
           pastDate.setMonth(today.getMonth() - months);
 
-          const closestData = historicalData.reduce((prev, curr) => {
-            const currDate = new Date(curr.date * 1000);
-            const prevDate = prev ? new Date(prev.date * 1000) : null;
-            return !prevDate || Math.abs(currDate - pastDate) < Math.abs(prevDate - pastDate) ? curr : prev;
-          }, null);
+          const closestData = historicalData.reduce(
+            (prev: { date: number; close: number } | null, curr: { date: number; close: number }) => {
+              const currDate = new Date(curr.date * 1000);
+              const prevDate = prev ? new Date(prev.date * 1000) : null;
+              return !prevDate || Math.abs(currDate.getTime() - pastDate.getTime()) < Math.abs(prevDate.getTime() - pastDate.getTime())
+                ? curr
+                : prev;
+            },
+            null
+          );
 
           if (closestData && historicalData.length > 0) {
             const currentPrice = historicalData[historicalData.length - 1].close;
