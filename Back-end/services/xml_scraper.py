@@ -380,19 +380,21 @@ def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.
         # Buscar linhas relevantes
         receita_row = dre_company[dre_company['DS_CONTA'].str.contains("receita", case=False, na=False)]
         lucro_row = dre_company[dre_company['DS_CONTA'].str.contains("lucro", case=False, na=False)]
-        print(f"Receita rows: {len(receita_row)}, Lucro rows: {len(lucro_row)}")
+        pl_row = bpa_company[bpa_company['DS_CONTA'].str.contains("patrimônio", case=False, na=False)]
+        print(f"Receita rows: {len(receita_row)}, Lucro rows: {len(lucro_row)}, PL rows: {len(pl_row)}")
 
         # Se houver múltiplas linhas, pegar a primeira (mais recente ou consolidada)
         receita = receita_row['VL_CONTA'].iloc[0] if not receita_row.empty else 0
         lucro = lucro_row['VL_CONTA'].iloc[0] if not lucro_row.empty else 0
+        pl = pl_row['VL_CONTA'].iloc[0] if not pl_row.empty else 1
 
-        mll = (lucro / receita) * 100 
+        roe = (lucro / receita) * 100 if pl != 0 else 0
 
         return FinancialData(
             Ano=str(year),
             Receita_Liquida=format_currency(receita),
             Lucro_Liquido=format_currency(lucro),
-            Mll=round(mll, 2))
+            Mll=round(roe, 2))
     except Exception as e:
         print(f"Erro ao processar dados para {cnpj} no ano {year}: {str(e)}")
         return None
