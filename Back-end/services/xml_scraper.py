@@ -386,7 +386,7 @@ def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.
         receita = receita_row['VL_CONTA'].iloc[0] if not receita_row.empty else 0
         lucro = lucro_row['VL_CONTA'].iloc[0] if not lucro_row.empty else 0
 
-        mll = (lucro / receita) * 1 
+        mll = (lucro / receita) * 100 
 
         return FinancialData(
             Ano=str(year),
