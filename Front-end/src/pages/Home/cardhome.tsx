@@ -192,7 +192,7 @@ export default function EmpresaLista() {
   };
 
   const formatValor = (valor: number | null, isPercent = false) => {
-    if (valor === null) return "N/A";
+    if (valor === null) return "00,00";
     return isPercent
       ? `${valor.toFixed(2).replace(".", ",")}%`
       : valor.toFixed(2).replace(".", ",");
@@ -243,9 +243,9 @@ export default function EmpresaLista() {
                       </span>
                       {chevronIcon}
                     </div>
-                    <div className="grid grid-cols-2 gap-3 sm:gap-4 text-xs sm:text-sm">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4 text-sm sm:text-sm mt-2">
                       <div>
-                        <p className="font-bold text-gray-600">P/L</p>
+                        <p className="font-bold  text-gray-600">P/L</p>
                         <p className={getColorClass(empresa.pl, "pl")}>{formatValor(empresa.pl)}</p>
                       </div>
                       <div>

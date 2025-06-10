@@ -2,33 +2,35 @@ import { FaEnvelope, FaWhatsapp, FaInstagram } from "react-icons/fa";
 import { motion, useAnimation } from "framer-motion";
 import { useInView } from "react-intersection-observer";
 import { useEffect } from "react";
-import { useTheme } from "../../ThemeContext"; // Ajuste o caminho conforme a estrutura do projeto
+import { useTheme } from "../../ThemeContext"; 
 
-// Defina uma interface para as props
 interface ContatosProps {
   isDarkMode: boolean;
 }
 
 const contatos = [
   {
-    icon: <FaEnvelope size={50} />,
-    title: "Email",
-    description: "Entre já em contato via Email",
-    button: "whatsInvest@gmail.com",
-    bg: "bg-green-400",
-  },
-  {
-    icon: <FaWhatsapp size={50} />,
+    icon: <FaWhatsapp className="w-10 h-10 sm:w-12 sm:h-12" />,
     title: "WhatsApp",
     description: "Entre já em contato via WhatsApp !",
     button: "WhatsApp",
+    link: "https://wa.me/<SEU_NUMERO_WHATSAPP>",
     bg: "bg-green-400",
   },
   {
-    icon: <FaInstagram size={50} />,
+    icon: <FaInstagram className="w-10 h-10 sm:w-12 sm:h-12" />,
     title: "Instagram",
     description: "Nos acompanhe nas redes sociais !",
+    link: "https://www.instagram.com/<SEU_PERFIL_INSTAGRAM>",
     button: "Instagram",
+    bg: "bg-green-400",
+  },
+  {
+    icon: <FaEnvelope className="w-10 h-10 sm:w-12 sm:h-12" />,
+    title: "Email",
+    description: "Entre já em contato via Email",
+    button: "whatsInvest@gmail.com",
+    link: "mailto:whatsInvest@gmail.com",
     bg: "bg-green-400",
   },
 ];
@@ -61,15 +63,15 @@ const Contatos: React.FC<ContatosProps> = ({ isDarkMode }) => {
 
   return (
     <section
-      className={`py-10 text-center ${
+      className={`py-8 xs:py-10 sm:py-12 text-center ${
         isDarkMode ? "bg-[#01221B] text-white" : "bg-[#f5f5f5] text-gray-800"
       }`}
       id="contato"
       ref={ref}
     >
-      <h2 className="text-3xl font-bold mb-10">Entre já em contatos conosco !</h2>
+      <h2 className="text-xl xs:text-2xl sm:text-3xl font-bold mb-6 xs:mb-8 sm:mb-10">Entre já em contatos conosco!</h2>
 
-      <div className="flex gap-8 px-4 overflow-x-auto md:overflow-visible md:flex-wrap justify-center scroll-smooth">
+      <div className="flex flex-wrap gap-4 xs:gap-6 sm:gap-8 px-2 xs:px-4 sm:px-6 max-w-7xl mx-auto justify-center">
         {contatos.map((contato, i) => (
           <motion.div
             key={i}
@@ -77,20 +79,20 @@ const Contatos: React.FC<ContatosProps> = ({ isDarkMode }) => {
             initial="hidden"
             animate={controls}
             variants={cardVariants}
-            className={`flex-shrink-0 md:flex-shrink md:flex-grow-0 p-6 rounded-xl border shadow-md w-[245px] h-[315px] flex flex-col items-center ${
+            className={`p-4 xs:p-5 sm:p-6 rounded-xl border shadow-md w-full max-w-[280px] flex flex-col items-center ${
               isDarkMode
-                ? "bg-[#27413C] border-[#EDFDFD] text-white border border-[#EDDFDF]"
-                    : "bg-white border border-gray-300 text-black"
+                ? "bg-[#27413C] text-white border-[#EDDFDF]"
+                : "bg-white border-gray-300 text-black"
             }`}
           >
             <div
-              className={`mb-6 ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}
+              className={`mb-4 xs:mb-5 sm:mb-6 ${isDarkMode ? "text-[#D6EFCD]" : "text-black"}`}
             >
               {contato.icon}
             </div>
-            <h3 className="text-xl font-semibold mb-6">{contato.title}</h3>
+            <h3 className="text-lg xs:text-xl sm:text-2xl font-semibold mb-4 xs:mb-5 sm:mb-6">{contato.title}</h3>
             <p
-              className={`text-1xl mb-4 ${
+              className={`text-sm xs:text-base sm:text-lg mb-3 xs:mb-4 sm:mb-5 ${
                 isDarkMode ? "text-[#D6EFCD]" : "text-gray-600"
               }`}
             >
@@ -99,7 +101,7 @@ const Contatos: React.FC<ContatosProps> = ({ isDarkMode }) => {
             <button
               className={`${
                 isDarkMode ? "bg-[#00FF51] hover:bg-[#529437]" : contato.bg
-              } text-white font-bold py-2 px-3 rounded-full mt-8 transition-colors`}
+              } text-white font-bold py-2 px-3 rounded-full mt-4 xs:mt-5 sm:mt-6 text-sm xs:text-base transition-colors`}
             >
               {contato.button}
             </button>
