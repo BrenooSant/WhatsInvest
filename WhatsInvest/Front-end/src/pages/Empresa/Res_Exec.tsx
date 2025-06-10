@@ -182,7 +182,7 @@ const Resumo_Exec = () => {
       {isAdmin && (
         <button
           onClick={saveAll}
-          className={`mb-4 px-4 py-2 rounded ${isDarkMode ? "bg-[#00FF51] hover:bg-[#10BC00] text-white" : "bg-blue-500 hover:bg-blue-600 text-white"} transition-colors duration-300`}
+          className={`mb-4 px-4 py-2 rounded ${isDarkMode ? "bg-[#00FF51] hover:bg-[#10BC00] text-white" : "bg-green-500 hover:bg-green-600 text-white"} transition-colors duration-300`}
           aria-label="Salvar todas as seções"
         >
           Salvar Tudo
