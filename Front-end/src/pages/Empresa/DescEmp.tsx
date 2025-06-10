@@ -37,8 +37,8 @@ interface Indicador {
   unit: string;
 }
 
-const BRAPI_TOKEN = "nRWJbH5Bp5SGETJjtpSrNi";
-const BACKEND_URL = "http://127.0.0.1:8000";
+const BRAPI_TOKEN = import.meta.env.VITE_BRAPI_TOKEN;
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
 
 export function calculateDividendYield(
   dividends: Dividend[],
