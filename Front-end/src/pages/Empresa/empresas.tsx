@@ -66,7 +66,7 @@ function chunkArray<T>(arr: T[], size: number): T[][] {
 
 function calculateDividendYield(dividends: Dividend[], price: number | null) {
   if (!Array.isArray(dividends) || !price) return 0;
-  const oneYearAgo = new Date("2024-03-12");
+  const oneYearAgo = new Date("2024-03-12"); // Data fixa para o exemplo
 
   let totalDividends = 0;
   for (const d of dividends) {
@@ -82,6 +82,8 @@ function calculateDividendYield(dividends: Dividend[], price: number | null) {
     }
   }
   const dy = totalDividends > 0 ? (totalDividends / price) * 100 : 0;
+  
+  console.log(`DY Calculado: Total Dividendos = ${totalDividends}, Preço = ${price}, DY = ${dy.toFixed(2)}%`);
   return dy;
 }
 
@@ -107,7 +109,7 @@ export default function EmpresaLista() {
     try {
       const requests = batch.map(async (ticker) => {
         try {
-          const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&token=${BRAPI_TOKEN}`;
+          const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
           const res = await axios.get(url, { timeout: 10000 });
 
           if (!res.data?.results?.[0]) {
@@ -116,24 +118,24 @@ export default function EmpresaLista() {
           }
 
           const result = res.data.results[0];
-          const financial = result.financialData || {};
+            const financial = result.financialData || {};
 
-          const marketCap = result.marketCap;
-          const totalRevenue = financial.totalRevenue;
-          const ps = marketCap && totalRevenue ? marketCap / totalRevenue : null;
+            const marketCap = result.marketCap;
+            const totalRevenue = financial.totalRevenue;
+            const ps = marketCap && totalRevenue ? marketCap / totalRevenue : null;
 
-          const roeRaw = financial.returnOnEquity;
-          const roe =
-            roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : null;
+            const roeRaw = financial.returnOnEquity;
+            const roe =
+              roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : null;
 
-          const keyStats = result.defaultKeyStatistics || {};
-          const eps = keyStats.trailingEps;
-          const price =
-            result.regularMarketPrice ?? financial.currentPrice ?? null;
-          const pl = eps && eps !== 0 && price ? price / eps : null;
+            const keyStats = result.defaultKeyStatistics || {};
+            const eps = keyStats.trailingEps;
+            const price =
+              result.regularMarketPrice ?? financial.currentPrice ?? null;
+            const pl = eps && eps !== 0 && price ? price / eps : null;
 
-          const dividends = result.dividendsData?.cashDividends || [];
-          const dy = calculateDividendYield(dividends, price);
+            const dividends = result.dividendsData?.cashDividends || [];
+            const dy = calculateDividendYield(dividends, price);
 
           return {
             nome: result.longName || result.shortName || result.symbol,
