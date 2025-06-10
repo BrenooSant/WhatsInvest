@@ -5,6 +5,7 @@ import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { useTheme } from "../../ThemeContext";
 import Resumo_Exec from "./Res_Exec";
+import Rentabilidade from "./Rentab";
 
 interface Dividend {
   paymentDate?: string;
@@ -57,20 +58,10 @@ export function calculateDividendYield(
 
   const dy = (totalDividends / price) * 100;
 
-  // ⬇️ Logs de debug
-  console.log("💡 Debug DY");
-  console.log("📅 Período considerado: ", periodStart.toISOString(), " até ", now.toISOString());
-  console.log("💵 Preço usado:", price);
-  console.log("📊 Total de dividendos no período:", totalDividends);
-  console.log("📈 DY calculado:", dy.toFixed(2), "%");
-
-  console.log("📜 Dividendos considerados:");
   dividends.forEach((d) => {
     const paymentDate = new Date(d.paymentDate || "");
     if (paymentDate >= periodStart && paymentDate <= now) {
-      console.log(`✔️ Incluído: ${d.paymentDate} - R$${d.rate}`);
     } else {
-      console.log(`❌ Ignorado: ${d.paymentDate} - R$${d.rate}`);
     }
   });
 
@@ -204,7 +195,7 @@ const EmpresaDetalhesPage: React.FC = () => {
           roe,
           dy,
           ps,
-          logoUrl: result.logoUrl || undefined,
+          logoUrl: result.logoUrl || result.logourl || result.logo || undefined,
         };
 
         console.log("Empresa Data:", empresaData);
@@ -317,15 +308,7 @@ const EmpresaDetalhesPage: React.FC = () => {
         <div className="flex flex-col md:flex-row justify-between items-center mb-6">
           <div className="flex items-center space-x-6">
             {empresa.logoUrl ? (
-              <img
-                src={empresa.logoUrl}
-                alt={`${empresa.nome} Logo`}
-                className="w-20 h-20 rounded-lg object-contain"
-                onError={(e) => {
-                  console.error(`Erro ao carregar logo para ${ticker}: ${empresa.logoUrl}`);
-                  setEmpresa({...empresa, logoUrl: undefined});
-                }}
-              />
+            <img src={empresa.logoUrl} alt="Logo" className="w-20 h-20 rounded-lg object-contain" />
             ) : (
               <div className={`w-20 h-20 rounded flex items-center justify-center text-sm ${
                 isDarkMode ? "text-white" : "bg-gray-200 text-gray-600"
@@ -383,17 +366,8 @@ const EmpresaDetalhesPage: React.FC = () => {
         </div>
       </div>
       
-      <div className={`rounded-lg shadow-md p-10 w-full max-w-6xl ${
-        isDarkMode ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white text-black"
-      }`}>
-        <h3 className={`text-lg font-semibold mb-8 ${isDarkMode ? "text-[#fff]" : "text-black"}`}>Rentabilidade {empresa.nome}</h3>
-        <div className={`flex justify-between text-sm border-b ${
-          isDarkMode ? "text-[#fff] border-[#fff]" : "text-gray-700 border-gray-500"
-        }`}>
-          {["1 ano ", "9 meses", "6 meses", "3 meses", "1 mês"].map((periodo) => (
-            <span key={periodo}>{periodo}</span>))}
-        </div>
-      </div>
+      <Rentabilidade empresa={empresa} isDarkMode={isDarkMode} />
+
 
       {financialData.length > 0 ? (
         <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${

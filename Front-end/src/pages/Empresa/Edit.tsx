@@ -5,7 +5,7 @@ export default function Edit() {
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const { login, isAdmin } = useAdmin();
+  const { login, logout, isAdmin } = useAdmin();
 
   const REAL_ID = import.meta.env.VITE_REAL_ID;
   const REAL_PASSWORD = import.meta.env.VITE_REAL_PASSWORD;
@@ -20,7 +20,7 @@ export default function Edit() {
     }
 
     if (id === REAL_ID && password === REAL_PASSWORD) {
-      login(); // <- aqui você ativa o contexto
+      login();
       console.log('Login bem-sucedido');
     } else {
       setError('ID ou senha incorretos.');
@@ -29,8 +29,16 @@ export default function Edit() {
 
   if (isAdmin) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-green-100">
-        <h1 className="text-2xl font-bold text-green-800">Bem-vindo, {id}!</h1>
+      <div className="flex flex-col items-center justify-center min-h-screen bg-green-100">
+        <h1 className="text-2xl font-bold text-green-800 mb-4">
+          Bem-vindo, {id || 'Administrador'}!
+        </h1>
+        <button
+          onClick={logout}
+          className="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600"
+        >
+          Sair
+        </button>
       </div>
     );
   }
