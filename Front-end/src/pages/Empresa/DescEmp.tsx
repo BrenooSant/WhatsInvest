@@ -396,7 +396,7 @@ const EmpresaDetalhesPage: React.FC = () => {
                       Lucro Líquido
                     </th>
                     <th className={`p-4 border-b ${isDarkMode ? "border-gray-500 text-white" : "border-gray-300 text-black"}`}>
-                      ROE
+                      Mll
                     </th>
                   </tr>
                 </thead>

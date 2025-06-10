@@ -394,7 +394,7 @@ def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.
             Ano=str(year),
             Receita_Liquida=format_currency(receita),
             Lucro_Liquido=format_currency(lucro),
-            Mll=round(roe, 2))
+            ROE=round(roe, 2))
     except Exception as e:
         print(f"Erro ao processar dados para {cnpj} no ano {year}: {str(e)}")
         return None
