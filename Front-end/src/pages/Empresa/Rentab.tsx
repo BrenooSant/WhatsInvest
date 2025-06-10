@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 
-// Interface para a propriedade empresa
+
 interface Empresa {
   ticker: string;
   nome: string;
 }
 
-// Interface para o estado rentabilidades
 interface Rentabilidades {
   [key: string]: string | null; // Permite indexação por string
 }
@@ -20,7 +19,7 @@ const Rentabilidade = ({ empresa, isDarkMode }: { empresa: Empresa; isDarkMode: 
     '3 meses': null,
     '1 mês': null,
   });
-  const [roe, setRoe] = useState<string | null>(null); // Tipo ajustado para string | null
+  const [roe, setRoe] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const BRAPI_TOKEN = import.meta.env.VITE_BRAPI_TOKEN;
@@ -90,6 +89,9 @@ const Rentabilidade = ({ empresa, isDarkMode }: { empresa: Empresa; isDarkMode: 
     fetchRentabilidade();
   }, [empresa.ticker]);
 
+  // Lista de períodos para o carrossel
+  const periodos = ['1 ano', '9 meses', '6 meses', '3 meses', '1 mês'];
+
   return (
     <div
       className={`rounded-lg shadow-md p-4 sm:p-6 md:p-8 w-full max-w-6xl mx-auto ${
@@ -108,25 +110,30 @@ const Rentabilidade = ({ empresa, isDarkMode }: { empresa: Empresa; isDarkMode: 
       {error && <p className="text-red-500 text-center">{error}</p>}
 
       {!loading && !error && (
-        <div
-          className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 sm:gap-6 pb-4 ${
-            isDarkMode ? 'text-white' : 'text-gray-700'
-          }`}
-        >
-          {['1 ano', '9 meses', '6 meses', '3 meses', '1 mês'].map((periodo) => (
-            <div key={periodo} className="text-center">
-              <span className="text-xs sm:text-sm md:text-base">{periodo}</span>
-              <p
-                className={`mt-1 sm:mt-2 text-sm sm:text-base ${
-                  rentabilidades[periodo] && Number(rentabilidades[periodo]) >= 0
-                    ? 'text-green-500'
-                    : 'text-red-500'
-                }`}
+        <div className="overflow-x-hidden group" role="region" aria-label="Carrossel de rentabilidades">
+          <div className="flex animate-carousel group-hover:paused" role="list">
+            {/* Renderiza os itens duas vezes para o efeito contínuo */}
+            {[...periodos, ...periodos].map((periodo, index) => (
+              <div
+                key={`${periodo}-${index}`}
+                className="flex-none w-[100px] sm:w-[120px] md:w-[150px] text-center mx-2 sm:mx-3 md:mx-4"
+                role="listitem"
               >
-                {rentabilidades[periodo] ? `${rentabilidades[periodo]}%` : 'N/D'}
-              </p>
-            </div>
-          ))}
+                <span className="text-xs sm:text-sm md:text-base">{periodo}</span>
+                <p
+                  className={`mt-1 sm:mt-2 text-sm sm:text-base md:text-lg ${
+                    rentabilidades[periodo] && Number(rentabilidades[periodo]) >= 0
+                      ? 'text-green-500'
+                      : 'text-red-500'
+                  }`}
+                >
+                  {rentabilidades[periodo] && rentabilidades[periodo] !== 'N/D'
+                    ? `${rentabilidades[periodo]}%`
+                    : 'N/D'}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

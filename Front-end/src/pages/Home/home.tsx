@@ -119,7 +119,7 @@ const Home: React.FC = () => {
               </h4>
               <button
                 onClick={() => navigate("/empresas")}
-                className={`bg-[#6ad152] text-white px-4 py-2 rounded-md hover:bg-[#5cc746] transition w-fit mx-auto md:mx-0 mt-2 ${
+                className={`bg-[#6ad152] text-white px-4 py-2 rounded-md hover:bg-[#5cc746] transition w-fit mx-auto md:mx-0 mt-2 mb-6 ${
                   isDarkMode ? "hover:bg-[#00FF51]" : ""
                 }`}
               >
@@ -137,12 +137,12 @@ const Home: React.FC = () => {
         </div>
         <div className="flex flex-col sm:flex-row gap-2 w-full max-w-screen-xl px-4 md:px-4 mx-auto order-3 mt-7 mb-3 relative search-container">
           <div
-            className={`flex items-center border rounded-[15px] px-1 py-1 flex-1 ${
+            className={`flex items-center border rounded-[15px] px-1 py-1 flex-1 mb-1 ${
               isDarkMode
                 ? "border-[#EDFDFD] bg-[#01221B]"
                 : "border-[#594F4F] bg-white"
             }`}
-          >
+            >
             <HiOutlineSearch
               className={`text-xl mr-2 ml-3 ${
                 isDarkMode ? "text-[#D6EFCD]" : "text-[#999]"
@@ -153,7 +153,7 @@ const Home: React.FC = () => {
               placeholder="Procurar Empresa"
               value={busca}
               onChange={handleInputChange}
-              className={`w-full text-base outline-none ${
+              className={`w-full text-base outline-none  ${
                 isDarkMode ? "text-[#FFFFFF] placeholder-[#FFFFFF]" : ""
               }`}
               aria-label="Procurar por nome ou ticker da empresa"

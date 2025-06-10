@@ -353,7 +353,7 @@ const Calculadora: React.FC = () => {
     >
       <div className="flex justify-center mb-3">
         <h2
-          className={`calculadora-title text-lg -mt-7 xs:text-xl sm:text-2xl md:text-3xl font-extrabold text-center leading-tight ${
+          className={`calculadora-title text-2xl -mt-7 xs:text-2xl sm:text-4xl md:text-4xl font-extrabold text-center leading-tight ${
             isDarkMode ? "text-[#D6EFCD]" : ""
           }`}
         >
@@ -372,7 +372,7 @@ const Calculadora: React.FC = () => {
           animate={{ opacity: 1 }}
           transition={{ duration: 0.3 }}
         >
-          <div className="flex justify-center mb-3 text-xs xs:text-sm sm:text-base">
+          <div className="flex justify-center mb-3 text-sm xs:text-sm sm:text-base">
             <button
               onClick={() => setModo("juros")}
               className={`font-bold mr-2 ${
@@ -466,7 +466,7 @@ const Calculadora: React.FC = () => {
                     aria-label="Período de investimento"
                   />
                   <select
-                    className={`border rounded-md p-2 w-full sm:w-auto max-w-full focus:outline-none text-xs xs:text-sm sm:text-base ${
+                    className={`border rounded-md p-2 w-full max-w-full focus:outline-none text-xs xs:text-sm sm:text-base ${
                       isDarkMode
                         ? "border-[#EDFDFD] bg-[#27413C] text-white"
                         : "border-gray-600 bg-white text-black"
@@ -493,30 +493,30 @@ const Calculadora: React.FC = () => {
                     isDarkMode ? "border-[#EDFDFD] text-[#D6EFCD]" : "border-gray-700 text-gray-700"
                   }`}
                 >
-                  <div className="mb-1 sm:mb-0">
+                  <div className="mb-1 sm:mb-0 text-sm">
                     <p>Valor Final</p>
                     <p
-                      className={`text-xs xs:text-sm sm:text-base ${
+                      className={`text-sm xs:text-sm sm:text-base ${
                         resultado.valorFinal ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
                       }`}
                     >
                       R$ {resultado.valorFinal ?? "0,00"}
                     </p>
                   </div>
-                  <div className="mb-1 sm:mb-0">
+                  <div className="mb-1 sm:mb-0 text-sm">
                     <p>Valor Investido</p>
                     <p
-                      className={`text-xs xs:text-sm sm:text-base ${
+                      className={`text-sm xs:text-sm sm:text-base ${
                         resultado.valorInvestido ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
                       }`}
                     >
                       R$ {resultado.valorInvestido ?? "0,00"}
                     </p>
                   </div>
-                  <div>
+                  <div className="text-sm">
                     <p>Juros acumulado</p>
                     <p
-                      className={`text-xs xs:text-sm sm:text-base ${
+                      className={`text-sm xs:text-sm sm:text-base ${
                         resultado.jurosAcumulado ? (isDarkMode ? "text-[#FFFFFF]" : "text-black") : "text-gray-400"
                       }`}
                     >

@@ -66,7 +66,7 @@ function chunkArray<T>(arr: T[], size: number): T[][] {
 
 function calculateDividendYield(dividends: Dividend[], price: number | null) {
   if (!Array.isArray(dividends) || !price) return 0;
-  const oneYearAgo = new Date("2024-03-12");
+  const oneYearAgo = new Date("2024-03-12"); // Data fixa para o exemplo
 
   let totalDividends = 0;
   for (const d of dividends) {
@@ -82,6 +82,8 @@ function calculateDividendYield(dividends: Dividend[], price: number | null) {
     }
   }
   const dy = totalDividends > 0 ? (totalDividends / price) * 100 : 0;
+  
+  console.log(`DY Calculado: Total Dividendos = ${totalDividends}, Preço = ${price}, DY = ${dy.toFixed(2)}%`);
   return dy;
 }
 
@@ -107,7 +109,7 @@ export default function EmpresaLista() {
     try {
       const requests = batch.map(async (ticker) => {
         try {
-          const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&token=${BRAPI_TOKEN}`;
+          const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
           const res = await axios.get(url, { timeout: 10000 });
 
           if (!res.data?.results?.[0]) {
@@ -116,24 +118,24 @@ export default function EmpresaLista() {
           }
 
           const result = res.data.results[0];
-          const financial = result.financialData || {};
+            const financial = result.financialData || {};
 
-          const marketCap = result.marketCap;
-          const totalRevenue = financial.totalRevenue;
-          const ps = marketCap && totalRevenue ? marketCap / totalRevenue : null;
+            const marketCap = result.marketCap;
+            const totalRevenue = financial.totalRevenue;
+            const ps = marketCap && totalRevenue ? marketCap / totalRevenue : null;
 
-          const roeRaw = financial.returnOnEquity;
-          const roe =
-            roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : null;
+            const roeRaw = financial.returnOnEquity;
+            const roe =
+              roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : null;
 
-          const keyStats = result.defaultKeyStatistics || {};
-          const eps = keyStats.trailingEps;
-          const price =
-            result.regularMarketPrice ?? financial.currentPrice ?? null;
-          const pl = eps && eps !== 0 && price ? price / eps : null;
+            const keyStats = result.defaultKeyStatistics || {};
+            const eps = keyStats.trailingEps;
+            const price =
+              result.regularMarketPrice ?? financial.currentPrice ?? null;
+            const pl = eps && eps !== 0 && price ? price / eps : null;
 
-          const dividends = result.dividendsData?.cashDividends || [];
-          const dy = calculateDividendYield(dividends, price);
+            const dividends = result.dividendsData?.cashDividends || [];
+            const dy = calculateDividendYield(dividends, price);
 
           return {
             nome: result.longName || result.shortName || result.symbol,
@@ -379,7 +381,7 @@ export default function EmpresaLista() {
       }`}
     >
       <div className="container mx-auto px-4 sm:px-8 lg:px-20">
-        <div className="flex items-center justify-center mb-9">
+        <div className="flex items-center justify-center mb-6">
           <input
             type="text"
             placeholder="Procurar Empresa"
@@ -407,7 +409,7 @@ export default function EmpresaLista() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-y-14 justify-center place-items-center">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-y-10 justify-center place-items-center">
           {empresasPaginadas.map((empresa) => {
             const precoColor =
               empresa.variacao !== null && empresa.variacao >= 0
@@ -523,11 +525,11 @@ export default function EmpresaLista() {
         </div>
 
         {/* Controles de Paginação */}
-        <div className="flex justify-center items-center mt-8 gap-2 pb-8">
+        <div className="flex flex-wrap justify-center items-center mt-8 gap-2 pb-8">
           <button
             onClick={() => mudarPagina(paginaAtual - 1)}
             disabled={paginaAtual === 1}
-            className={`px-4 py-2 rounded ${
+            className={`px-3 py-1.5 sm:px-4 sm:py-2 text-sm sm:text-base rounded transition ${
               isDarkMode
                 ? `bg-[#27413c] text-[#D6EFCD] ${
                     paginaAtual === 1 ? "opacity-50 cursor-not-allowed" : "hover:bg-[#00FF51]"
@@ -539,11 +541,12 @@ export default function EmpresaLista() {
           >
             Anterior
           </button>
+
           {Array.from({ length: totalPaginas }, (_, i) => i + 1).map((pagina) => (
             <button
               key={pagina}
               onClick={() => mudarPagina(pagina)}
-              className={`px-4 py-2 rounded ${
+              className={`px-3 py-1.5 sm:px-4 sm:py-2 text-sm sm:text-base rounded transition ${
                 pagina === paginaAtual
                   ? isDarkMode
                     ? "bg-[#00FF51] text-white"
@@ -556,10 +559,11 @@ export default function EmpresaLista() {
               {pagina}
             </button>
           ))}
+
           <button
             onClick={() => mudarPagina(paginaAtual + 1)}
             disabled={paginaAtual === totalPaginas}
-            className={`px-4 py-2 rounded ${
+            className={`px-3 py-1.5 sm:px-4 sm:py-2 text-sm sm:text-base rounded transition ${
               isDarkMode
                 ? `bg-[#27413c] text-[#D6EFCD] ${
                     paginaAtual === totalPaginas ? "opacity-50 cursor-not-allowed" : "hover:bg-[#00FF51]"
