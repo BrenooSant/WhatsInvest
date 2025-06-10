@@ -98,7 +98,7 @@ const EmpresaDetalhesPage: React.FC = () => {
   const fetchDividends = async (ticker: string) => {
     try {
       const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
-      const response = await axios.get(url, { timeout: 10000 });
+      const response = await axios.get(url, { timeout: 10000 }); 
       console.log(`Resposta da API de dividendos para ${ticker}:`, response.data);
       return response.data.results?.[0]?.cashDividends || response.data.results?.[0]?.dividends || [];
     } catch (error) {
