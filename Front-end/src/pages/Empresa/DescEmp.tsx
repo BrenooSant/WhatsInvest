@@ -429,7 +429,7 @@ const EmpresaDetalhesPage: React.FC = () => {
                       <td className={`p-4 border ${
                         isDarkMode ? "border-[#525252] text-[#fff]" : "border-gray-300 text-black"
                       } text-sm`}>
-                        {(data.ROE / 1e7).toFixed(2)}%
+                        {(data.ROE / 1e1).toFixed(2)}%
                       </td>
                     </tr>
                   ))}
