@@ -327,7 +327,7 @@ const EmpresaDetalhesPage: React.FC = () => {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1 text-xl font-semibold">
+          <div className="flex items-center gap-1 text-xl   font-semibold mt-8">
             <span className={precoColor}>
               R${formatValor(empresa.preco)}
             </span>
@@ -339,7 +339,7 @@ const EmpresaDetalhesPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-3">
           {([
             { nome: "P/L", valor: empresa.pl, unit: "" },
             { nome: "ROE", valor: empresa.roe, unit: "%" },
@@ -381,7 +381,7 @@ const EmpresaDetalhesPage: React.FC = () => {
             Resultados Financeiros
           </h3>
           
-          <div className="flex flex-col md:flex-row gap-6">
+          <div className="flex flex-col md:flex-row gap-8">
             <div className="w-full md:w-1/2 overflow-x-auto">
               <table className="w-full text-center">
                 <thead>

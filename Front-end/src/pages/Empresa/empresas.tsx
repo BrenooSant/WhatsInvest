@@ -381,7 +381,7 @@ export default function EmpresaLista() {
       }`}
     >
       <div className="container mx-auto px-4 sm:px-8 lg:px-20">
-        <div className="flex items-center justify-center mb-9">
+        <div className="flex items-center justify-center mb-6">
           <input
             type="text"
             placeholder="Procurar Empresa"
@@ -409,7 +409,7 @@ export default function EmpresaLista() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-y-14 justify-center place-items-center">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-y-10 justify-center place-items-center">
           {empresasPaginadas.map((empresa) => {
             const precoColor =
               empresa.variacao !== null && empresa.variacao >= 0
@@ -525,11 +525,11 @@ export default function EmpresaLista() {
         </div>
 
         {/* Controles de Paginação */}
-        <div className="flex justify-center items-center mt-8 gap-2 pb-8">
+        <div className="flex flex-wrap justify-center items-center mt-8 gap-2 pb-8">
           <button
             onClick={() => mudarPagina(paginaAtual - 1)}
             disabled={paginaAtual === 1}
-            className={`px-4 py-2 rounded ${
+            className={`px-3 py-1.5 sm:px-4 sm:py-2 text-sm sm:text-base rounded transition ${
               isDarkMode
                 ? `bg-[#27413c] text-[#D6EFCD] ${
                     paginaAtual === 1 ? "opacity-50 cursor-not-allowed" : "hover:bg-[#00FF51]"
@@ -541,11 +541,12 @@ export default function EmpresaLista() {
           >
             Anterior
           </button>
+
           {Array.from({ length: totalPaginas }, (_, i) => i + 1).map((pagina) => (
             <button
               key={pagina}
               onClick={() => mudarPagina(pagina)}
-              className={`px-4 py-2 rounded ${
+              className={`px-3 py-1.5 sm:px-4 sm:py-2 text-sm sm:text-base rounded transition ${
                 pagina === paginaAtual
                   ? isDarkMode
                     ? "bg-[#00FF51] text-white"
@@ -558,10 +559,11 @@ export default function EmpresaLista() {
               {pagina}
             </button>
           ))}
+
           <button
             onClick={() => mudarPagina(paginaAtual + 1)}
             disabled={paginaAtual === totalPaginas}
-            className={`px-4 py-2 rounded ${
+            className={`px-3 py-1.5 sm:px-4 sm:py-2 text-sm sm:text-base rounded transition ${
               isDarkMode
                 ? `bg-[#27413c] text-[#D6EFCD] ${
                     paginaAtual === totalPaginas ? "opacity-50 cursor-not-allowed" : "hover:bg-[#00FF51]"
