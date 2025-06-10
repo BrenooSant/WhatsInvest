@@ -45,7 +45,7 @@ export function calculateDividendYield(
   price: number
 ): number {
   const periodStart = new Date();
-  periodStart.setMonth(periodStart.getMonth() - 15); // 15 meses atrás
+  periodStart.setMonth(periodStart.getMonth() - 12); // 15 meses atrás
 
   const now = new Date();
 
