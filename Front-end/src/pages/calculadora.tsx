@@ -241,7 +241,7 @@ const Calculadora: React.FC = () => {
         type="date"
         value={dataNasc}
         onChange={(e) => setDataNasc(e.target.value)}
-        className={`border rounded-md p-2 w-full max-w-full focus:outline-none text-xs xs:text-sm sm:text-base ${
+        className={`border rounded-md p-2 w-full max-w-full focus:outline-none text-sm xs:text-sm sm:text-base ${
           isDarkMode ? "border-[#EDFDFD] bg-[#27413C] text-white" : "border-gray-600 bg-white text-black"
         } focus:border-[#10BC00] focus-visible:ring-2 focus-visible:ring-[#10BC00]`}
         aria-label="Data de nascimento"
