@@ -4,6 +4,9 @@ import { Pencil, FloppyDisk } from "@phosphor-icons/react";
 import { useTheme } from "../../ThemeContext";
 import { useAdmin } from "./loggedIn";
 import { useParams } from "react-router-dom";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeRaw from "rehype-raw";
 
 type SectionKey =
   | "conclusao"
@@ -37,6 +40,11 @@ const Resumo_Exec = () => {
     pontosNegativos: false,
     pontosAtencao: false,
     previsao2026: false,
+  });
+
+  const [alert, setAlert] = useState<{ message: string; visible: boolean }>({
+    message: "",
+    visible: false,
   });
 
   useEffect(() => {
@@ -87,7 +95,10 @@ const Resumo_Exec = () => {
 
     const { error } = await supabase
       .from("resumo_exec")
-      .upsert({ Ticker: ticker, Section: section, Content: content[section] }, { onConflict: "Ticker,Section" });
+      .upsert(
+        { Ticker: ticker, Section: section, Content: content[section] },
+        { onConflict: "Ticker,Section" }
+      );
 
     if (error) {
       console.error(`Erro ao salvar ${section}:`, error.message, error.details);
@@ -114,7 +125,10 @@ const Resumo_Exec = () => {
     for (const section of sections) {
       const { error } = await supabase
         .from("resumo_exec")
-        .upsert({ Ticker: ticker, Section: section, Content: content[section] }, { onConflict: "Ticker,Section" });
+        .upsert(
+          { Ticker: ticker, Section: section, Content: content[section] },
+          { onConflict: "Ticker,Section" }
+        );
       if (error) {
         console.error(`Erro ao salvar ${section}:`, error.message, error.details);
         return;
@@ -140,25 +154,31 @@ const Resumo_Exec = () => {
     }
   };
 
-  const renderSection = (
-    section: SectionKey,
-    title: string,
-    className: string
-  ) => (
+  const renderSection = (section: SectionKey, title: string, className: string) => (
     <div
       key={section}
-      className={`p-4 rounded border ${isDarkMode ? "border-gray-300 bg-[#27413c7f] text-white" : "border-gray-300 bg-white text-black"} ${className} transition-colors duration-300`}
+      className={`p-4 rounded border ${
+        isDarkMode
+          ? "border-gray-300 bg-[#27413c7f] text-white"
+          : "border-gray-300 bg-white text-black"
+      } ${className} transition-colors duration-300`}
     >
       <div className="flex justify-between items-center mb-2">
         <h4 className="text-lg font-semibold">{title}</h4>
         {isAdmin && (
           <div className="flex gap-2">
             {!editMode[section] ? (
-              <button onClick={() => toggleEditMode(section)} aria-label={`Editar ${title}`}>
+              <button
+                onClick={() => toggleEditMode(section)}
+                aria-label={`Editar ${title}`}
+              >
                 <Pencil size={20} />
               </button>
             ) : (
-              <button onClick={() => saveContent(section)} aria-label={`Salvar ${title}`}>
+              <button
+                onClick={() => saveContent(section)}
+                aria-label={`Salvar ${title}`}
+              >
                 <FloppyDisk size={20} />
               </button>
             )}
@@ -168,11 +188,22 @@ const Resumo_Exec = () => {
       {editMode[section] ? (
         <textarea
           value={content[section]}
-          onChange={(e) => setContent((prev) => ({ ...prev, [section]: e.target.value }))}
-          className={`w-full h-[calc(100%-2.5rem)] p-2 rounded border overflow-y-auto resize-none ${isDarkMode ? "border-gray-300 bg-gray-800 text-white" : "border-gray-300 bg-white text-black"} transition-colors duration-300`}
+          onChange={(e) =>
+            setContent((prev) => ({ ...prev, [section]: e.target.value }))
+          }
+          className={`w-full h-[calc(100%-2.5rem)] p-2 rounded border overflow-y-auto resize-none ${
+            isDarkMode
+              ? "border-gray-300 bg-gray-800 text-white"
+              : "border-gray-300 bg-white text-black"
+          } transition-colors duration-300`}
         />
       ) : (
-        <p className="whitespace-pre-wrap">{content[section]}</p>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          rehypePlugins={[rehypeRaw]}
+        >
+          {content[section]}
+        </ReactMarkdown>
       )}
     </div>
   );
@@ -182,32 +213,40 @@ const Resumo_Exec = () => {
       {isAdmin && (
         <button
           onClick={saveAll}
-          className={`mb-4 px-4 py-2 rounded ${isDarkMode ? "bg-[#00FF51] hover:bg-[#10BC00] text-white" : "bg-green-500 hover:bg-green-600 text-white"} transition-colors duration-300`}
+          className={`mb-4 px-4 py-2 rounded ${
+            isDarkMode
+              ? "bg-[#00FF51] hover:bg-[#10BC00] text-white"
+              : "bg-green-500 hover:bg-green-600 text-white"
+          } transition-colors duration-300`}
           aria-label="Salvar todas as seções"
         >
           Salvar Tudo
         </button>
       )}
-      
-   <div className={`grid grid-cols-1 sm:grid-cols-[60%_40%] gap-4 rounded-lg p-6 w-full max-w-6xl transition-colors duration-300 shadow-md
-  ${isDarkMode ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white border border-gray-300 text-black"}`}>
-  <h3 className="text-lg font-bold mb-4 sm:col-span-2 col-span-1">
-    Resultados Financeiros - {ticker || "N/A"}
-  </h3>
+      <div
+        className={`grid grid-cols-1 sm:grid-cols-[60%_40%] gap-4 rounded-lg p-6 w-full max-w-6xl transition-colors duration-300 shadow-md ${
+          isDarkMode
+            ? "bg-[#27413c7f] border border-gray-300 text-white"
+            : "bg-white border border-gray-300 text-black"
+        }`}
+      >
+        <h3 className="text-lg font-bold mb-4 sm:col-span-2 col-span-1">
+          Resultados Financeiros - {ticker || "N/A"}
+        </h3>
 
-  {/* Primeira coluna: Conclusão e Previsão para 2026 */}
-  <div className="sm:col-span-1 sm:col-start-1 flex flex-col gap-4">
-    {renderSection("conclusao", "Conclusão", "min-h-85")}
-    {renderSection("previsao2026", "Previsão para 2026", "min-h-57")}
-  </div>
+        {/* Primeira coluna: Conclusão e Previsão para 2026 */}
+        <div className="sm:col-span-1 sm:col-start-1 flex flex-col gap-4">
+          {renderSection("conclusao", "Conclusão", "min-h-85")}
+          {renderSection("previsao2026", "Previsão para 2026", "min-h-57")}
+        </div>
 
-  {/* Segunda coluna: Pontos Positivos, Negativos e de Atenção */}
-  <div className="sm:col-span-1 sm:col-start-2 flex flex-col gap-4">
-    {renderSection("pontosPositivos", "Pontos Positivos", "min-h-46")}
-    {renderSection("pontosNegativos", "Pontos Negativos", "min-h-46")}
-    {renderSection("pontosAtencao", "Pontos de Atenção", "min-h-46")}
-  </div>
-</div>
+        {/* Segunda coluna: Pontos Positivos, Negativos e de Atenção */}
+        <div className="sm:col-span-1 sm:col-start-2 flex flex-col gap-4">
+          {renderSection("pontosPositivos", "Pontos Positivos", "min-h-46")}
+          {renderSection("pontosNegativos", "Pontos Negativos", "min-h-46")}
+          {renderSection("pontosAtencao", "Pontos de Atenção", "min-h-46")}
+        </div>
+      </div>
     </>
   );
 };
