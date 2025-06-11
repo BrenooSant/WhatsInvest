@@ -304,7 +304,7 @@ const EmpresaDetalhesPage: React.FC = () => {
         isDarkMode
           ? "bg-[#27413c7f] border border-gray-300 text-white"
           : "bg-white border-gray-300 text-black"
-      }`}>
+       }`}>
         <div className="flex flex-col md:flex-row justify-between items-center mb-6">
           <div className="flex items-center space-x-6">
             {empresa.logoUrl ? (
@@ -316,16 +316,19 @@ const EmpresaDetalhesPage: React.FC = () => {
                 {empresa.ticker}
               </div>
             )}
-            <div className="max-w-[70%]">
-              <h2 className={`text-xl font-semibold leading-tight truncate ${
-                isDarkMode ? "text-[#fff]" : "text-black"
-              }`}>
-                {empresa.nome}
-              </h2>
-              <p className={`text-sm mt-0.5 ${isDarkMode ? "text-[#fff]" : "text-gray-500"}`}>
-                {empresa.ticker}
-              </p>
-            </div>
+            <div className="flex-1 overflow-hidden">
+        <h2
+          className={`text-base sm:text-lg font-semibold overflow-hidden text-ellipsis whitespace-nowrap max-w-[11ch] sm:max-w-none ${
+            isDarkMode ? "text-white" : "text-black"
+          }`}
+          title={empresa.nome}
+        >
+          {empresa.nome}
+        </h2>
+        <p className={`text-sm mt-0.5 ${isDarkMode ? "text-gray-300" : "text-gray-500"}`}>
+          {empresa.ticker}
+        </p>
+      </div>
           </div>
           <div className="flex items-center gap-1 text-xl   font-semibold mt-8">
             <span className={precoColor}>
