@@ -4,6 +4,7 @@ import { Pencil, FloppyDisk } from "@phosphor-icons/react";
 import { useTheme } from "../../ThemeContext";
 import { useAdmin } from "./loggedIn";
 import { useParams } from "react-router-dom";
+import { clsx } from "clsx";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
@@ -42,13 +43,19 @@ const Resumo_Exec = () => {
     previsao2026: false,
   });
 
-  const [alert, setAlert] = useState<{ message: string; visible: boolean }>({
+  const [alert, setAlert] = useState<{
+    message: string;
+    visible: boolean;
+    type: "success" | "error";
+  }>({
     message: "",
     visible: false,
+    type: "success",
   });
 
   useEffect(() => {
     const fetchResumo = async () => {
+      console.log("useEffect disparado com ticker:", ticker);
       if (!ticker) {
         console.warn("Ticker não fornecido, carregando dados vazios.");
         return;
@@ -60,7 +67,15 @@ const Resumo_Exec = () => {
         .eq("Ticker", ticker);
 
       if (error) {
-        console.error("Erro ao buscar resumo:", error.message, error.details);
+        console.error("Erro ao buscar resumo:", error.message, error.details, error.code);
+        setAlert({
+          message: `Erro ao carregar dados: ${error.message}`,
+          visible: true,
+          type: "error",
+        });
+        setTimeout(() => {
+          setAlert((prev) => ({ ...prev, visible: false }));
+        }, 3000);
         return;
       }
 
@@ -87,9 +102,20 @@ const Resumo_Exec = () => {
     setEditMode((prev) => ({ ...prev, [section]: !prev[section] }));
   };
 
+  const closeAlert = () => {
+    setAlert((prev) => ({ ...prev, visible: false }));
+  };
+
   const saveContent = async (section: SectionKey) => {
+    console.log("Salvando seção:", section, "Ticker:", ticker);
     if (!ticker) {
       console.error("Ticker não fornecido, impossível salvar.");
+      setAlert({
+        message: "Erro: Ticker não fornecido.",
+        visible: true,
+        type: "error",
+      });
+      setTimeout(() => closeAlert(), 3000);
       return;
     }
 
@@ -101,17 +127,36 @@ const Resumo_Exec = () => {
       );
 
     if (error) {
-      console.error(`Erro ao salvar ${section}:`, error.message, error.details);
+      console.error(`Erro ao salvar ${section}:`, error.message, error.details, error.code);
+      setAlert({
+        message: `Erro ao salvar ${section}: ${error.message}`,
+        visible: true,
+        type: "error",
+      });
+      setTimeout(() => closeAlert(), 3000);
       return;
     }
 
     console.log(`Seção ${section} salva com sucesso!`);
     setEditMode((prev) => ({ ...prev, [section]: false }));
+    setAlert({
+      message: `Seção ${section} salva com sucesso!`,
+      visible: true,
+      type: "success",
+    });
+    setTimeout(() => closeAlert(), 3000);
   };
 
   const saveAll = async () => {
+    console.log("Salvando todas as seções, Ticker:", ticker);
     if (!ticker) {
       console.error("Ticker não fornecido, impossível salvar tudo.");
+      setAlert({
+        message: "Erro: Ticker não fornecido.",
+        visible: true,
+        type: "error",
+      });
+      setTimeout(() => closeAlert(), 3000);
       return;
     }
 
@@ -130,7 +175,13 @@ const Resumo_Exec = () => {
           { onConflict: "Ticker,Section" }
         );
       if (error) {
-        console.error(`Erro ao salvar ${section}:`, error.message, error.details);
+        console.error(`Erro ao salvar ${section}:`, error.message, error.details, error.code);
+        setAlert({
+          message: `Erro ao salvar ${section}: ${error.message}`,
+          visible: true,
+          type: "error",
+        });
+        setTimeout(() => closeAlert(), 3000);
         return;
       }
     }
@@ -142,6 +193,12 @@ const Resumo_Exec = () => {
       pontosAtencao: false,
       previsao2026: false,
     });
+    setAlert({
+      message: "Todas as seções salvas com sucesso!",
+      visible: true,
+      type: "success",
+    });
+    setTimeout(() => closeAlert(), 3000);
   };
 
   const testSupabase = async () => {
@@ -151,6 +208,12 @@ const Resumo_Exec = () => {
       console.log("Conexão bem-sucedida, dados:", data);
     } catch (error) {
       console.error("Erro ao conectar ao Supabase:", error);
+      setAlert({
+        message: "Erro ao conectar ao Supabase.",
+        visible: true,
+        type: "error",
+      });
+      setTimeout(() => closeAlert(), 3000);
     }
   };
 
@@ -210,18 +273,51 @@ const Resumo_Exec = () => {
 
   return (
     <>
-      {isAdmin && (
-        <button
-          onClick={saveAll}
-          className={`mb-4 px-4 py-2 rounded ${
-            isDarkMode
-              ? "bg-[#00FF51] hover:bg-[#10BC00] text-white"
-              : "bg-green-500 hover:bg-green-600 text-white"
-          } transition-colors duration-300`}
-          aria-label="Salvar todas as seções"
+      {alert.visible && (
+        <div
+          className={clsx(
+            "fixed top-4 right-4 z-[1000] px-8 py-6 rounded-2xl shadow-xl border w-96 max-w-[90vw] flex items-center gap-4 transition-all duration-300 animate-slide-in",
+            {
+              "bg-green-600/90 text-white border-green-400": alert.type === "success" && isDarkMode,
+              "bg-green-50 text-green-900 border-green-200": alert.type === "success" && !isDarkMode,
+              "bg-red-600/90 text-white border-red-400": alert.type !== "success" && isDarkMode,
+              "bg-red-50 text-red-900 border-red-200": alert.type !== "success" && !isDarkMode,
+            }
+          )}
         >
-          Salvar Tudo
-        </button>
+          <span className="text-base font-semibold flex-1">{alert.message}</span>
+          <button
+            onClick={closeAlert}
+            className={clsx(
+              "flex items-center justify-center w-8 h-8 rounded-full transition-all duration-200",
+              {
+                "bg-green-700/50 text-white hover:bg-green-700": alert.type === "success" && isDarkMode,
+                "bg-green-100 text-green-900 hover:bg-green-200": alert.type === "success" && !isDarkMode,
+                "bg-red-700/50 text-white hover:bg-red-700": alert.type !== "success" && isDarkMode,
+                "bg-red-100 text-red-900 hover:bg-red-200": alert.type !== "success" && !isDarkMode,
+              }
+            )}
+            aria-label="Fechar alerta"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+      {isAdmin && (
+        <div className="flex gap-4 mb-4">
+          <button
+            onClick={saveAll}
+            className={`px-4 py-2 rounded ${
+              isDarkMode
+                ? "bg-[#00FF51] hover:bg-[#10BC00] text-white"
+                : "bg-green-500 hover:bg-green-600 text-white"
+            } transition-colors duration-300`}
+            aria-label="Salvar todas as seções"
+          >
+            Salvar Tudo
+          </button>
+          
+        </div>
       )}
       <div
         className={`grid grid-cols-1 sm:grid-cols-[60%_40%] gap-4 rounded-lg p-6 w-full max-w-6xl transition-colors duration-300 shadow-md ${
