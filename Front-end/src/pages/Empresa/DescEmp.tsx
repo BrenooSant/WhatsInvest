@@ -6,6 +6,9 @@ import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianG
 import { useTheme } from "../../ThemeContext";
 import Resumo_Exec from "./Res_Exec";
 import Rentabilidade from "./Rentab";
+import Tabela_Resultados from "./Tabela_Resultados";
+import Tabela_Metricas from "./Tabela_Metricas";
+
 
 interface Dividend {
   paymentDate?: string;
@@ -45,7 +48,7 @@ export function calculateDividendYield(
   price: number
 ): number {
   const periodStart = new Date();
-  periodStart.setMonth(periodStart.getMonth() - 12); // 15 meses atrás
+  periodStart.setMonth(periodStart.getMonth() - 12);
 
   const now = new Date();
 
@@ -58,17 +61,8 @@ export function calculateDividendYield(
 
   const dy = (totalDividends / price) * 100;
 
-  dividends.forEach((d) => {
-    const paymentDate = new Date(d.paymentDate || "");
-    if (paymentDate >= periodStart && paymentDate <= now) {
-    } else {
-    }
-  });
-
   return dy;
 }
-
-
 
 const EmpresaDetalhesPage: React.FC = () => {
   const { ticker } = useParams<{ ticker: string }>();
@@ -79,13 +73,15 @@ const EmpresaDetalhesPage: React.FC = () => {
   const [carregando, setCarregando] = useState(true);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [backendAvailable, setBackendAvailable] = useState(true);
+  const [cnpj, setCnpj] = useState<string | null>(null);
 
   const fetchDadosFinanceiros = async (ticker: string) => {
     try {
       const cnpjRes = await axios.get(`${BACKEND_URL}/ticker/${ticker}/cnpj`);
       const rawCnpj = cnpjRes.data.cnpj;
-      const cnpj = rawCnpj.replace(/\D/g, "");
-      const dadosRes = await axios.get(`${BACKEND_URL}/financials/${cnpj}`);
+      const cleanCnpj = rawCnpj.replace(/\D/g, "");
+      setCnpj(cleanCnpj);
+      const dadosRes = await axios.get(`${BACKEND_URL}/financials/${cleanCnpj}`);
       console.log("Dados financeiros obtidos:", dadosRes.data);
       return dadosRes.data;
     } catch (error) {
@@ -98,11 +94,14 @@ const EmpresaDetalhesPage: React.FC = () => {
   const fetchDividends = async (ticker: string) => {
     try {
       const url = `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`;
-      const response = await axios.get(url, { timeout: 10000 }); 
+      const response = await axios.get(url, { timeout: 10000 });
       console.log(`Resposta da API de dividendos para ${ticker}:`, response.data);
       return response.data.results?.[0]?.cashDividends || response.data.results?.[0]?.dividends || [];
-    } catch (error) {
-      console.error(`Erro ao buscar dividendos para ${ticker}:`, error);
+    } catch (error: any) {
+      console.error(`Erro ao buscar dividendos para ${ticker}:`, error.message);
+      if (error.response?.status === 417) {
+        setErrorDetails("Erro na API de dividendos: requisição inválida (417). Verifique o token ou parâmetros.");
+      }
       return [];
     }
   };
@@ -140,6 +139,8 @@ const EmpresaDetalhesPage: React.FC = () => {
           console.warn(`Rate limit para ${ticker}. Aguardando...`);
           await new Promise(resolve => setTimeout(resolve, 1000));
           response = await axios.get(url, { timeout: 10000 });
+        } else if (response.status === 417) {
+          throw new Error("Requisição inválida (417). Verifique o token ou parâmetros da API.");
         }
 
         console.log("Resposta bruta da API brapi.dev:", response.data);
@@ -175,7 +176,7 @@ const EmpresaDetalhesPage: React.FC = () => {
         const roeRaw = financial.returnOnEquity;
         const roe = roeRaw !== undefined && roeRaw !== null ? roeRaw * 100 : null;
 
-        let dividends = result.dividendsData?.cashDividends || result.dividendsData?.dividends || result.dividends || [];
+        let dividends = result.cashDividends || result.dividends || result.dividendsData?.cashDividends || result.dividendsData?.dividends || [];
         console.log("Dividendos recebidos da API principal:", dividends);
 
         if (dividends.length === 0) {
@@ -184,7 +185,7 @@ const EmpresaDetalhesPage: React.FC = () => {
           console.log("Dividendos recebidos do endpoint de dividendos:", dividends);
         }
 
-        const dy = calculateDividendYield(dividends, price);
+        const dy = calculateDividendYield(dividends, price || 1);
 
         const empresaData: EmpresaData = {
           nome: result.longName || result.shortName || result.symbol || "Nome não disponível",
@@ -207,9 +208,9 @@ const EmpresaDetalhesPage: React.FC = () => {
             setFinancialData(Array.isArray(dados) ? dados : dados.financials || []);
           }
         }
-      } catch (error) {
-        console.error("Erro ao carregar ticker:", error);
-        setErrorDetails("Erro ao carregar dados da empresa. Tente recarregar a página.");
+      } catch (error: any) {
+        console.error("Erro ao carregar ticker:", error.message);
+        setErrorDetails(`Erro ao carregar dados da empresa: ${error.message}`);
         setEmpresa(null);
       } finally {
         setCarregando(false);
@@ -282,7 +283,7 @@ const EmpresaDetalhesPage: React.FC = () => {
   const chartData = financialData.map(data => ({
     ano: data.Ano,
     lucro: parseFloat(data.Lucro_Liquido.replace("R$ ", "").replace(/\./g, "").replace(",", ".")) / 1000,
-    roe: data.ROE / 1e7
+    roe: data.ROE
   }));
 
   return (
@@ -330,7 +331,7 @@ const EmpresaDetalhesPage: React.FC = () => {
         </p>
       </div>
           </div>
-          <div className="flex items-center gap-1 text-xl   font-semibold mt-8">
+          <div className="flex items-center gap-1 text-xl font-semibold mt-8">
             <span className={precoColor}>
               R${formatValor(empresa.preco)}
             </span>
@@ -370,6 +371,13 @@ const EmpresaDetalhesPage: React.FC = () => {
       </div>
       
       <Rentabilidade empresa={empresa} isDarkMode={isDarkMode} />
+      {cnpj && (
+      <Tabela_Resultados cnpj={cnpj} />
+      )}
+
+      {empresa && cnpj && (
+      <Tabela_Metricas ticker={empresa.ticker} cnpj={cnpj} />
+      )}
 
 
       {financialData.length > 0 ? (
@@ -432,7 +440,7 @@ const EmpresaDetalhesPage: React.FC = () => {
                       <td className={`p-4 border ${
                         isDarkMode ? "border-[#525252] text-[#fff]" : "border-gray-300 text-black"
                       } text-sm`}>
-                        {(data.ROE / 1e1).toFixed(2)}%
+                        {(data.ROE).toFixed(2)}%
                       </td>
                     </tr>
                   ))}
