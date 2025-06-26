@@ -1,3 +1,4 @@
+import traceback
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from typing import List, Optional
@@ -353,6 +354,19 @@ class CapitalStructureData(BaseModel):
     divida_liquida_ebitda: str
     exigivel_financeiro: str
     exigivel_curto_prazo: str
+
+class FluxoCaixaData(BaseModel):
+    ano: int
+    fco: str
+    fci: str
+    fcf: str
+    fct: str
+    fcl: str
+    fci_ll: str
+    capex: str
+    capex_ll: str
+    capex_fco: str
+
 
 def normalize_cnpj(cnpj: str) -> str:
     return ''.join(filter(str.isdigit, cnpj))
@@ -762,3 +776,137 @@ async def get_capital_structure(cnpj: str):
 
     estrutura.sort(key=lambda x: x.ano)
     return estrutura
+
+@app.get("/fluxo_caixa/{cnpj}", response_model=List[FluxoCaixaData])
+async def get_fluxo_caixa(cnpj: str):
+    normalized_cnpj = normalize_cnpj(cnpj)
+    print(f"[DEBUG] Recebido CNPJ: {cnpj} -> Normalizado: {normalized_cnpj}")
+
+    # Verifica se CNPJ está na base
+    if normalized_cnpj not in [normalize_cnpj(c) for c in TICKER_TO_CNPJ.values()]:
+        print(f"[DEBUG] CNPJ {normalized_cnpj} não está na base TICKER_TO_CNPJ")
+        raise HTTPException(status_code=404, detail="CNPJ não encontrado na base")
+
+    os.makedirs(TEMP_DIR, exist_ok=True)
+    resultados = []
+
+    for url, _ in CVM_URLS:
+        year_str = url.split('_')[-2]
+        print(f"[DEBUG] Processando URL: {url} (ano: {year_str})")
+
+        try:
+            download_and_extract(url, TEMP_DIR)
+            arquivos_extraidos = os.listdir(TEMP_DIR)
+            print(f"[DEBUG] Arquivos extraídos: {arquivos_extraidos}")
+
+            dfc_path = None
+            for f in arquivos_extraidos:
+                if 'dfc_con' in f.lower() and year_str in f and f.endswith('.csv'):
+                    dfc_path = os.path.join(TEMP_DIR, f)
+                    break
+
+            if not dfc_path:
+                print(f"[DEBUG] Arquivo DFC não encontrado para ano {year_str}")
+                continue
+
+            # Tentar diferentes separadores e codificações
+            try:
+                dfc_df = pd.read_csv(dfc_path, sep=';', encoding='latin1')
+            except Exception as e:
+                print(f"[DEBUG] Falha ao ler CSV com sep=';' e encoding='latin1': {str(e)}")
+                try:
+                    dfc_df = pd.read_csv(dfc_path, sep=',', encoding='utf-8')
+                    print(f"[DEBUG] Sucesso ao ler CSV com sep=',' e encoding='utf-8'")
+                except Exception as e:
+                    print(f"[ERROR] Falha ao ler CSV com sep=',' e encoding='utf-8': {str(e)}")
+                    print(f"[ERROR] Traceback: {traceback.format_exc()}")
+                    continue
+
+            dfc_df['CNPJ_CIA'] = dfc_df['CNPJ_CIA'].apply(normalize_cnpj)
+            print(f"[DEBUG] Colunas do DFC: {dfc_df.columns.tolist()}")
+
+            dfc_filtrado = dfc_df[dfc_df['CNPJ_CIA'] == normalized_cnpj]
+            print(f"[DEBUG] Linhas no DFC para CNPJ {normalized_cnpj}: {len(dfc_filtrado)}")
+
+            if dfc_filtrado.empty:
+                print(f"[DEBUG] Sem dados no DFC para o ano {year_str} e CNPJ {normalized_cnpj}")
+                continue
+
+            print(f"[DEBUG] Contas disponíveis em DS_CONTA: {dfc_filtrado['DS_CONTA'].unique().tolist()}")
+
+            if 'DT_FIM_EXERC' in dfc_filtrado.columns:
+                dfc_filtrado['DT_FIM_EXERC'] = pd.to_datetime(dfc_filtrado['DT_FIM_EXERC'], errors='coerce')
+                dfc_filtrado['ANO_EXERC'] = dfc_filtrado['DT_FIM_EXERC'].dt.year
+                anos = dfc_filtrado['ANO_EXERC'].dropna().unique()
+                print(f"[DEBUG] Anos encontrados em DT_FIM_EXERC: {anos}")
+            else:
+                anos = [int(year_str)]
+                print(f"[DEBUG] DT_FIM_EXERC não disponível, usando ano da URL: {year_str}")
+
+            for ano in anos:
+                dfc_ano = dfc_filtrado[dfc_filtrado['ANO_EXERC'] == ano]
+                print(f"[DEBUG] Processando ano: {ano}, linhas: {len(dfc_ano)}")
+
+                def get_val(termos):
+                    for termo in termos:
+                        row = dfc_ano[dfc_ano['DS_CONTA'].str.contains(termo, case=False, na=False)]
+                        if not row.empty:
+                            valor = row['VL_CONTA'].iloc[0]
+                            print(f"[DEBUG] Encontrado '{termo}' com valor: {valor}")
+                            return valor
+                    print(f"[DEBUG] Nenhum valor encontrado para termos: {termos}")
+                    return 0
+
+                fco = get_val(["atividades operacionais", "fluxo de caixa das atividades operacionais"])
+                fci = get_val(["atividades de investimento", "fluxo de caixa das atividades de investimento"])
+                financiamento = get_val(["atividades de financiamento", "fluxo de caixa das atividades de financiamento"])
+                capex = get_val(["aquisição de imobilizado", "compra de imobilizado", "investimentos em imobilizado"])
+                
+                lucro = 0
+                for termo in ["lucro líquido", "lucro liquido", "lucro líquido consolidado"]:
+                    row = dfc_ano[dfc_ano['DS_CONTA'].str.contains(termo, case=False, na=False)]
+                    if not row.empty:
+                        lucro = row['VL_CONTA'].iloc[0]
+                        print(f"[DEBUG] Lucro encontrado para '{termo}': {lucro}")
+                        break
+                    else:
+                        print(f"[DEBUG] Lucro não encontrado para '{termo}'")
+
+                fcf = fco + fci
+                fct = fco + fci + financiamento
+                fcl = fco - capex
+
+                def safe_div(a, b):
+                    return f"{(a / b):.2f}" if b else "N/A"
+
+                resultado = FluxoCaixaData(
+                    ano=int(ano),
+                    fco=format_currency(fco),
+                    fci=format_currency(fci),
+                    fcf=format_currency(fcf),
+                    fct=format_currency(fct),
+                    fcl=format_currency(fcl),
+                    fci_ll=safe_div(fci, lucro),
+                    capex=format_currency(capex),
+                    capex_ll=safe_div(capex, lucro),
+                    capex_fco=safe_div(capex, fco)
+                )
+                print(f"[DEBUG] Resultado para ano {ano}: {resultado.dict()}")
+                resultados.append(resultado)
+
+        except Exception as e:
+            print(f"[ERROR] Erro ao processar fluxo de caixa URL {url}: {str(e)}")
+            print(f"[ERROR] Traceback: {traceback.format_exc()}")
+        finally:
+            if os.path.exists(TEMP_DIR):
+                shutil.rmtree(TEMP_DIR, ignore_errors=True)
+
+    if not resultados:
+        print(f"[DEBUG] Nenhum resultado encontrado para o CNPJ {normalized_cnpj}")
+        return []
+
+    resultados_ordenados = sorted(resultados, key=lambda x: x.ano)
+    print(f"[DEBUG] Resultados finais: {len(resultados_ordenados)} anos")
+    for res in resultados_ordenados:
+        print(f"[DEBUG] Ano {res.ano}: {res.dict()}")
+    return resultados_ordenados
