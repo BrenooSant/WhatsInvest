@@ -52,13 +52,18 @@ const Tabela_Metricas: React.FC<Props> = ({ ticker, cnpj }) => {
       const cvmResponse = await axios.get(`${BACKEND_URL}/financials/${cnpj}`);
 
       const anosDesejados = [2021, 2022, 2023, 2024];
+      console.log("metrics.financialData:", metrics.financialData);
+      console.log("metrics.indicators:", metrics.indicators);
+      console.log("metrics.dividends:", metrics.dividends);
+      console.log("metrics.historicalData:", metrics.historicalData);
+
       const historicalMetrics: any = {};
 
       anosDesejados.forEach((year) => {
         historicalMetrics[year] = {
           ano: year,
           lpa: Number(metrics.financialData?.earningsPerShare || 0),
-          pl: Number(metrics.financialData?.priceToEarnings || 0),
+          pl: metrics.financialData?.priceToEarnings ?? 0,
           vpa: Number(metrics.financialData?.bookValuePerShare || 0),
           pvp: Number(metrics.financialData?.priceToBook || 0),
           pebit: Number(metrics.indicators?.priceToEbit || 0),
