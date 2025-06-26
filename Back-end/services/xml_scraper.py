@@ -21,7 +21,7 @@ app.add_middleware(
 )
 
 TICKER_TO_CNPJ = {
-"TTEN3": "94.813.102/0001-70",
+    "TTEN3": "94.813.102/0001-70",
 "AERI3": "12.528.708/0001-07",
 "AGXY3": "21.240.146/0001-84",
 "ALLD3": "20.247.322/0001-47",
@@ -343,6 +343,17 @@ class FinancialData(BaseModel):
     ROA: float
     ROIC: float
 
+class CapitalStructureData(BaseModel):
+    ano: int
+    patrimonio_liquido: str
+    disponibilidades: str
+    divida_bruta: str
+    divida_liquida: str
+    divida_bruta_pl: str
+    divida_liquida_ebitda: str
+    exigivel_financeiro: str
+    exigivel_curto_prazo: str
+
 def normalize_cnpj(cnpj: str) -> str:
     return ''.join(filter(str.isdigit, cnpj))
 
@@ -429,6 +440,47 @@ def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.
         )
     except Exception as e:
         print(f"Erro ao processar dados para {cnpj} no ano {year}: {str(e)}")
+        return None
+
+def process_capital_structure_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[CapitalStructureData]:
+    try:
+        dre_company = dre_df[dre_df['CNPJ_CIA'] == cnpj]
+        bpa_company = bpa_df[bpa_df['CNPJ_CIA'] == cnpj]
+        
+        if dre_company.empty or bpa_company.empty:
+            return None
+
+        # BPA
+        pl = bpa_company[bpa_company['DS_CONTA'].str.contains("patrimônio líquido", case=False, na=False)]['VL_CONTA'].sum()
+        disponibilidades = bpa_company[bpa_company['DS_CONTA'].str.contains("caixa|disponibilidades", case=False, na=False)]['VL_CONTA'].sum()
+        exigivel_financeiro = bpa_company[bpa_company['DS_CONTA'].str.contains("empréstimos|financiamentos", case=False, na=False)]['VL_CONTA'].sum()
+        exigivel_curto_prazo = bpa_company[bpa_company['DS_CONTA'].str.contains("passivo circulante", case=False, na=False)]['VL_CONTA'].sum()
+
+        # Dívida Bruta = Empréstimos + Financiamentos
+        divida_bruta = exigivel_financeiro
+        divida_liquida = divida_bruta - disponibilidades
+
+        # EBITDA do DRE
+        ebitda_row = dre_company[dre_company['DS_CONTA'].str.contains("ebitda", case=False, na=False)]
+        ebitda = ebitda_row['VL_CONTA'].iloc[0] if not ebitda_row.empty else 1  # evitar divisão por zero
+
+        # Cálculos
+        divida_bruta_pl = divida_bruta / pl if pl != 0 else 0
+        divida_liq_ebitda = divida_liquida / ebitda if ebitda != 0 else 0
+
+        return CapitalStructureData(
+            ano=year,
+            patrimonio_liquido=format_currency(pl),
+            disponibilidades=format_currency(disponibilidades),
+            divida_bruta=format_currency(divida_bruta),
+            divida_liquida=format_currency(divida_liquida),
+            divida_bruta_pl=f"{divida_bruta_pl:.2f}",
+            divida_liquida_ebitda=f"{divida_liq_ebitda:.2f}",
+            exigivel_financeiro=format_currency(exigivel_financeiro),
+            exigivel_curto_prazo=format_currency(exigivel_curto_prazo),
+        )
+    except Exception as e:
+        print(f"Erro ao processar estrutura de capital para {cnpj} no ano {year}: {str(e)}")
         return None
 
 @app.get("/health")
@@ -595,6 +647,7 @@ def extrair_dre_detalhado(cnpj: str, year: int, dre_df: pd.DataFrame) -> Optiona
 
 @app.get("/dre_detalhado/{cnpj}", response_model=List[DREDetalhado])
 async def get_dre_detalhado(cnpj: str):
+
     normalized_cnpj = normalize_cnpj(cnpj)
     print(f"Buscando DRE detalhado para CNPJ: {normalized_cnpj}")
     if normalized_cnpj not in [normalize_cnpj(c) for c in TICKER_TO_CNPJ.values()]:
@@ -658,3 +711,54 @@ async def get_dre_detalhado(cnpj: str):
     
     dre_detalhado_list.sort(key=lambda x: x.ano)
     return dre_detalhado_list
+
+@app.get("/estrutura_capital/{cnpj}", response_model=List[CapitalStructureData])
+async def get_capital_structure(cnpj: str):
+    normalized_cnpj = normalize_cnpj(cnpj)
+    if normalized_cnpj not in [normalize_cnpj(c) for c in TICKER_TO_CNPJ.values()]:
+        raise HTTPException(status_code=404, detail="CNPJ não encontrado na base")
+
+    os.makedirs(TEMP_DIR, exist_ok=True)
+    estrutura = []
+
+    for url, _ in CVM_URLS:
+        year = url.split('_')[-2]
+        download_and_extract(url, TEMP_DIR)
+
+        try:
+            dre_file, bpa_file = find_csv_files(TEMP_DIR, year)
+            if not dre_file or not bpa_file:
+                continue
+
+            dre_df = pd.read_csv(dre_file, sep=';', encoding='latin1')
+            bpa_df = pd.read_csv(bpa_file, sep=';', encoding='latin1')
+
+            dre_df['CNPJ_CIA'] = dre_df['CNPJ_CIA'].apply(normalize_cnpj)
+            bpa_df['CNPJ_CIA'] = bpa_df['CNPJ_CIA'].apply(normalize_cnpj)
+
+            if 'DT_FIM_EXERC' in bpa_df.columns:
+                bpa_df['DT_FIM_EXERC'] = pd.to_datetime(bpa_df['DT_FIM_EXERC'], errors='coerce')
+                bpa_df['ANO_EXERC'] = bpa_df['DT_FIM_EXERC'].dt.year
+                dre_df['DT_FIM_EXERC'] = pd.to_datetime(dre_df['DT_FIM_EXERC'], errors='coerce')
+                dre_df['ANO_EXERC'] = dre_df['DT_FIM_EXERC'].dt.year
+
+                for year_exerc in bpa_df['ANO_EXERC'].dropna().unique():
+                    if int(year_exerc) < 2021:
+                        continue
+                    bpa_year_df = bpa_df[bpa_df['ANO_EXERC'] == year_exerc]
+                    dre_year_df = dre_df[dre_df['ANO_EXERC'] == year_exerc]
+
+                    data = process_capital_structure_data(normalized_cnpj, int(year_exerc), dre_year_df, bpa_year_df)
+                    if data and not any(e.ano == int(year_exerc) for e in estrutura):
+                        estrutura.append(data)
+        except Exception as e:
+            print(f"Erro ao processar estrutura de capital: {str(e)}")
+        finally:
+            if os.path.exists(TEMP_DIR):
+                shutil.rmtree(TEMP_DIR, ignore_errors=True)
+
+    if not estrutura:
+        raise HTTPException(status_code=404, detail="Dados de estrutura de capital não encontrados")
+
+    estrutura.sort(key=lambda x: x.ano)
+    return estrutura
