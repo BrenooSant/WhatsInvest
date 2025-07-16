@@ -1,5 +1,6 @@
-{
-"TTEN3": "94.813.102/0001-70",
+# config.py
+TICKER_TO_CNPJ = {
+     "TTEN3": "94.813.102/0001-70",
 "AERI3": "12.528.708/0001-07",
 "AGXY3": "21.240.146/0001-84",
 "ALLD3": "20.247.322/0001-47",
@@ -92,9 +93,8 @@
 "ECOR3": "04.149.454/0001-80",
 "ELET3": "00.001.180/0001-26",
 "ELET6": "00.001.180/0001-26",
-"ELMD3": "09.347.516/0001-81",
 "EMBR3": "07.689.002/0001-89",
-"ENGI11": "00.864.214/0001-06",
+"ENGI11": "00.864.214/0001-6",
 "ENGI3": "00.864.214/0001-06",
 "ENGI4": "00.864.214/0001-06",
 "ENEV3": "04.423.567/0001-21",
@@ -285,5 +285,14 @@
 "WHRL4": "59.105.999/0001-86",
 "WIZC3": "42.278.473/0001-03",
 "YDUQ3": "08.807.432/0001-10",
-"ZAMP3": "13.574.594/0001-96"
+"ZAMP3": "13.574.594/0001-96",
 }
+
+CVM_URLS = [
+    ("https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2021.zip", 2021),
+    ("https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2022.zip", 2022),
+    ("https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2023.zip", 2023),
+    ("https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2024.zip", 2024),
+]
+
+TEMP_DIR = "temp_cvm_files"

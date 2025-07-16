@@ -44,63 +44,91 @@ const Tabela_Metricas: React.FC<Props> = ({ ticker, cnpj }) => {
   const fetchMetrics = useCallback(async () => {
     console.log(`Buscando métricas para ticker: ${ticker}, CNPJ: ${cnpj}`);
     try {
+      // Corrigir URL da Brapi
       const brapiResponse = await axios.get(
-        `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&dividends=true&token=${BRAPI_TOKEN}`
+        `https://brapi.dev/api/quote/${ticker}?modules=financialData,defaultKeyStatistics,incomeStatementHistory,balanceSheetHistory&funds=true&token=${BRAPI_TOKEN}`,
+        { timeout: 10000 }
       );
-      const metrics = brapiResponse.data.results[0];
+      const metrics = brapiResponse.data.results?.[0];
+      if (!metrics) {
+        throw new Error("Nenhum dado retornado pela Brapi para o ticker fornecido.");
+      }
 
       const cvmResponse = await axios.get(`${BACKEND_URL}/financials/${cnpj}`);
+      const cvmData = cvmResponse.data;
 
       const anosDesejados = [2021, 2022, 2023, 2024];
-      console.log("metrics.financialData:", metrics.financialData);
-      console.log("metrics.indicators:", metrics.indicators);
-      console.log("metrics.dividends:", metrics.dividends);
-      console.log("metrics.historicalData:", metrics.historicalData);
-
       const historicalMetrics: any = {};
 
+      // Inicializar métricas para cada ano
       anosDesejados.forEach((year) => {
+        const historicalData = metrics.historicalDataPrice?.find(
+          (h: any) => new Date(h.date * 1000).getFullYear() === year
+        );
+        const incomeStatement = metrics.incomeStatementHistory?.quarterly?.find(
+          (i: any) => new Date(i.date).getFullYear() === year
+        );
+        const balanceSheet = metrics.balanceSheetHistory?.quarterly?.find(
+          (b: any) => new Date(b.date).getFullYear() === year
+        );
+
+        // Calcular dividend yield com base em dividendos históricos
+        const dividends = (metrics.cashDividends || []).filter(
+          (div: any) => new Date(div.paymentDate || div.date).getFullYear() === year
+        );
+        const totalDividends = dividends.reduce(
+          (sum: number, div: any) => sum + Number(div.rate || div.value || 0),
+          0
+        );
+        const preco_acao = historicalData?.close || metrics.regularMarketPrice || 1;
+        const div_yield = preco_acao ? (totalDividends / preco_acao) * 100 : 0;
+
+        // Calcular valorização
+        const precoInicio = metrics.historicalDataPrice?.find(
+          (h: any) => new Date(h.date * 1000).getFullYear() === year - 1
+        )?.close;
+        const valorizacao = precoInicio ? ((preco_acao - precoInicio) / precoInicio) * 100 : 0;
+
         historicalMetrics[year] = {
           ano: year,
-          lpa: Number(metrics.financialData?.earningsPerShare || 0),
-          pl: metrics.financialData?.priceToEarnings ?? 0,
-          vpa: Number(metrics.financialData?.bookValuePerShare || 0),
-          pvp: Number(metrics.financialData?.priceToBook || 0),
-          pebit: Number(metrics.indicators?.priceToEbit || 0),
-          pebitda: Number(metrics.indicators?.priceToEbitda || 0),
-          pativos: 0,
-          ebitda: Number(metrics.financialData?.ebitda || 0),
-          marg_ebitda: Number(metrics.financialData?.ebitdaMargin || 0),
-          psr: Number(metrics.financialData?.priceToSales || 0),
-          roe: Number(metrics.financialData?.returnOnEquity || 0),
-          roa: 0,
-          roic: Number(metrics.indicators?.roic || 0),
-          evebit: Number(metrics.indicators?.evToEbit || 0),
-          evebitda: Number(metrics.indicators?.evToEbitda || 0),
-          div_yield: (metrics.dividends || [])
-            .filter((div: any) => new Date(div.date).getFullYear() === year)
-            .reduce((sum: number, div: any) => sum + Number(div.yield || 0), 0),
-          div_payout: Number(metrics.financialData?.dividendPayoutRatio || 0),
-          beta: Number(metrics.indicators?.beta || 0),
-          valorizacao: 0,
-          negocios_dia: 0,
-          volume_diario: 0,
+          lpa: Number(metrics.financialData?.earningsPerShare || incomeStatement?.earningsPerShare || 0),
+          pl: Number(metrics.financialData?.priceToEarnings || incomeStatement?.priceToEarnings || 0),
+          vpa: Number(metrics.financialData?.bookValuePerShare || balanceSheet?.bookValuePerShare || 0),
+          pvp: Number(metrics.financialData?.priceToBook || balanceSheet?.priceToBook || 0),
+          pebit: Number(metrics.defaultKeyStatistics?.enterpriseToEbit || 0), // Ajustar para o campo correto
+          pebitda: Number(metrics.defaultKeyStatistics?.enterpriseToEbitda || 0), // Ajustar para o campo correto
+          pativos: 0, // Calculado com dados do CVM
+          ebitda: Number(metrics.financialData?.ebitda || incomeStatement?.ebitda || 0),
+          marg_ebitda: Number(metrics.financialData?.ebitdaMargin || incomeStatement?.ebitdaMargin || 0),
+          psr: Number(metrics.financialData?.priceToSales || incomeStatement?.priceToSales || 0),
+          roe: Number(metrics.financialData?.returnOnEquity || balanceSheet?.returnOnEquity || 0) * 100,
+          roa: 0, // Calculado com dados do CVM
+          roic: Number(metrics.defaultKeyStatistics?.returnOnCapitalEmployed || 0) * 100,
+          evebit: Number(metrics.defaultKeyStatistics?.enterpriseToEbit || 0),
+          evebitda: Number(metrics.defaultKeyStatistics?.enterpriseToEbitda || 0),
+          div_yield,
+          div_payout: Number(metrics.financialData?.dividendPayoutRatio || 0) * 100,
+          beta: Number(metrics.defaultKeyStatistics?.beta || 0),
+          valorizacao,
+          negocios_dia: Number(historicalData?.volume || 0), // Ajustar para volume diário médio
+          volume_diario: Number(historicalData?.volume * preco_acao || 0),
         };
       });
 
-      const cvmData = cvmResponse.data;
+      // Integrar dados do CVM
       cvmData.forEach((item: any) => {
         const year = parseInt(item.Ano);
         if (historicalMetrics[year]) {
           const lucro_liquido = parseFloat(item.Lucro_Liquido.replace("R$ ", "").replace(/\./g, "").replace(",", ".")) || 0;
           const ativos_totais = parseFloat(item.Ativos_Totais || 0) || 1;
-          const preco_acao = (metrics.historicalData || []).find((h: any) => new Date(h.date).getFullYear() === year)?.close || 1;
-          const num_acoes = Number(metrics.financialData?.numberOfShares || 1);
+          const preco_acao = historicalMetrics[year].preco_acao || metrics.regularMarketPrice || 1;
+          const num_acoes = Number(metrics.financialData?.sharesOutstanding || metrics.defaultKeyStatistics?.sharesOutstanding || 1);
           historicalMetrics[year].pativos = (preco_acao / (ativos_totais / num_acoes)) || 0;
           historicalMetrics[year].roa = (lucro_liquido / ativos_totais * 100) || 0;
         }
       });
 
+      // Formatar dados para exibição
       const formattedData = Object.values(historicalMetrics).map((item: any) => ({
         ano: item.ano,
         lpa: item.lpa.toFixed(2),
@@ -118,8 +146,8 @@ const Tabela_Metricas: React.FC<Props> = ({ ticker, cnpj }) => {
         roic: `${item.roic.toFixed(2)}%`,
         evebit: item.evebit.toFixed(2),
         evebitda: item.evebitda.toFixed(2),
-        div_yield: `${(item.div_yield * 100).toFixed(2)}%`,
-        div_payout: `${(item.div_payout * 100).toFixed(2)}%`,
+        div_yield: `${item.div_yield.toFixed(2)}%`,
+        div_payout: `${item.div_payout.toFixed(2)}%`,
         beta: item.beta.toFixed(2),
         valorizacao: `${item.valorizacao.toFixed(2)}%`,
         negocios_dia: item.negocios_dia.toLocaleString("pt-BR"),
@@ -127,8 +155,8 @@ const Tabela_Metricas: React.FC<Props> = ({ ticker, cnpj }) => {
       }));
 
       setData(formattedData.sort((a, b) => a.ano - b.ano));
-    } catch (err) {
-      setError("Erro ao carregar métricas");
+    } catch (err: any) {
+      setError(`Erro ao carregar métricas: ${err.message}`);
       console.error("Erro na requisição de métricas:", err);
     } finally {
       setLoading(false);

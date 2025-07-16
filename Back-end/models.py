@@ -1,0 +1,52 @@
+# models.py
+from pydantic import BaseModel
+from typing import List, Optional
+
+class DREDetalhado(BaseModel):
+    ano: int
+    receita_liquida: str
+    custos: str
+    resultado_bruto: str
+    margem_bruta: str
+    despesas_operacionais: str
+    resultado_operacional: str
+    margem_operacional: str
+    resultado_financeiro: str
+    ir_csll: str
+    operacoes_descontinuadas: str
+    lucro_liquido: str
+    margem_liquida: str
+
+class FinancialData(BaseModel):
+    Ano: str
+    Receita_Liquida: str
+    Lucro_Liquido: str
+    ROE: float
+    Ativos_Totais: str
+    NOPAT: str
+    ROA: float
+    ROIC: float
+    Ativos_Totais: str  
+
+class CapitalStructureData(BaseModel):
+    ano: int
+    patrimonio_liquido: str
+    disponibilidades: str
+    divida_bruta: str
+    divida_liquida: str
+    divida_bruta_pl: str
+    divida_liquida_ebitda: str
+    exigivel_financeiro: str
+    exigivel_curto_prazo: str
+
+class FluxoCaixaData(BaseModel):
+    ano: int
+    fco: str
+    fci: str
+    fcf: str
+    fct: str
+    fcl: str
+    fci_ll: str
+    capex: str
+    capex_ll: str
+    capex_fco: str

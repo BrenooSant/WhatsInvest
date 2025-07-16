@@ -209,7 +209,7 @@ export default function EmpresaLista() {
       }
     } finally {
       if (mounted && empresas.length >= ITENS_POR_PAGINA) {
-        setCarregando(false); // Garante que o carregamento esteja desativado após completar
+        setCarregando(false); 
       }
     }
   }
