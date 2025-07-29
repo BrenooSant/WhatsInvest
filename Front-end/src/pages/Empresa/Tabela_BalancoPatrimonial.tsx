@@ -9,19 +9,15 @@ interface BalancoPatrimonialAno {
   caixa: string;
   recebiveis: string;
   estoque: string;
-  outros_ac: string;
   ativo_nao_circulante: string;
   imobilizado: string;
   intangivel: string;
-  outros_anc: string;
   passivo_total: string;
   passivo_circulante: string;
   fornecedores: string;
   emprestimos_cp: string;
-  outros_pc: string;
   passivo_nao_circulante: string;
   emprestimos_lp: string;
-  outros_pnc: string;
   patrimonio_liquido: string;
 }
 
@@ -57,22 +53,18 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
           ano,
           ativo_total: item.ativo_total ?? "N/D",
           ativo_circulante: item.ativo_circulante ?? "N/D",
-          caixa: item.disponibilidades ?? "N/D", // Mapeado de 'disponibilidades'
+          caixa: item.disponibilidades ?? "N/D",
           recebiveis: item.recebiveis ?? "N/D",
           estoque: item.estoque ?? "N/D",
-          outros_ac: item.outros_ac ?? "N/D",
           ativo_nao_circulante: item.ativo_nao_circulante ?? "N/D",
           imobilizado: item.imobilizado ?? "N/D",
           intangivel: item.intangivel ?? "N/D",
-          outros_anc: item.outros_anc ?? "N/D",
           passivo_total: item.passivo_total ?? "N/D",
-          passivo_circulante: item.exigivel_curto_prazo ?? "N/D", // Mapeado de 'exigivel_curto_prazo'
+          passivo_circulante: item.exigivel_curto_prazo ?? "N/D",
           fornecedores: item.fornecedores ?? "N/D",
           emprestimos_cp: item.emprestimos_cp ?? "N/D",
-          outros_pc: item.outros_pc ?? "N/D",
           passivo_nao_circulante: item.passivo_nao_circulante ?? "N/D",
-          emprestimos_lp: item.divida_bruta ?? "N/D", // Mapeado de 'divida_bruta' (assumindo que inclui longo prazo)
-          outros_pnc: item.outros_pnc ?? "N/D",
+          emprestimos_lp: item.divida_bruta ?? "N/D",
           patrimonio_liquido: item.patrimonio_liquido ?? "N/D",
         };
         console.log(`[DEBUG] Item formatado para ano ${ano}:`, formattedItem);
@@ -100,19 +92,15 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
     { nome: "Caixa", chave: "caixa" },
     { nome: "Recebíveis", chave: "recebiveis" },
     { nome: "Estoque", chave: "estoque" },
-    { nome: "Outros AC", chave: "outros_ac" },
     { nome: "Ativo Não Circulante", chave: "ativo_nao_circulante" },
     { nome: "Imobilizado", chave: "imobilizado" },
     { nome: "Intangível", chave: "intangivel" },
-    { nome: "Outros ANC", chave: "outros_anc" },
     { nome: "Passivo Total", chave: "passivo_total" },
     { nome: "Passivo Circulante", chave: "passivo_circulante" },
     { nome: "Fornecedores", chave: "fornecedores" },
     { nome: "Empréstimos CP", chave: "emprestimos_cp" },
-    { nome: "Outros PC", chave: "outros_pc" },
     { nome: "Passivo Não Circulante", chave: "passivo_nao_circulante" },
     { nome: "Empréstimos LP", chave: "emprestimos_lp" },
-    { nome: "Outros PNC", chave: "outros_pnc" },
     { nome: "Patrimônio Líquido", chave: "patrimonio_liquido" },
   ];
 
