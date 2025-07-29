@@ -6,7 +6,6 @@ interface FluxoCaixaAno {
   ano: number;
   fco: string;
   fci: string;
-  fcf: string;
   fct: string;
   fcl: string;
   fci_ll: string;
@@ -44,7 +43,6 @@ const Tabela_FluxoCaixa: React.FC<Props> = ({ cnpj }) => {
             ano,
             fco: item.fco ?? item.FCO ?? "N/D",
             fci: item.fci ?? item.FCI ?? "N/D",
-            fcf: item.fcf ?? item.FCF ?? "N/D",
             fct: item.fct ?? item.FCT ?? "N/D",
             fcl: item.fcl ?? item.FCL ?? "N/D",
             fci_ll: item.fci_ll ?? item["FCI/LL"] ?? "N/D",
@@ -71,7 +69,6 @@ const Tabela_FluxoCaixa: React.FC<Props> = ({ cnpj }) => {
   const colunas = [
     { nome: "FCO", chave: "fco" },
     { nome: "FCI", chave: "fci" },
-    { nome: "FCF", chave: "fcf" },
     { nome: "FCT", chave: "fct" },
     { nome: "FCL", chave: "fcl" },
     { nome: "FCI / LL", chave: "fci_ll" },

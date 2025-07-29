@@ -10,7 +10,6 @@ interface EndividamentoAno {
   divida_liquida: string;
   div_bruta_pl: string;
   div_liq_ebitda: string;
-  exigivel_financeiro: string;
   exigivel_curto_prazo: string;
 }
 
@@ -58,7 +57,6 @@ const Tabela_Endividamento: React.FC<Props> = ({ cnpj }) => {
             divida_liquida: `R$ ${dividaLiquida.toLocaleString("pt-BR")}`,
             div_bruta_pl: pl ? (dividaBruta / pl).toFixed(2) : "N/D",
             div_liq_ebitda: "N/D", // Sem dado de EBITDA aqui
-            exigivel_financeiro: ef,
             exigivel_curto_prazo: ecp,
           });
         }
@@ -84,7 +82,6 @@ const Tabela_Endividamento: React.FC<Props> = ({ cnpj }) => {
     { nome: "Dívida Líquida", chave: "divida_liquida" },
     { nome: "Dívida Bruta / PL", chave: "div_bruta_pl" },
     { nome: "Dívida Líquida / EBITDA", chave: "div_liq_ebitda" },
-    { nome: "EF (Exigível Financeiro)", chave: "exigivel_financeiro" },
     { nome: "ECP (Curto Prazo)", chave: "exigivel_curto_prazo" },
   ];
 
