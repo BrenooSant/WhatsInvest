@@ -4,8 +4,6 @@ import { useTheme } from "../../ThemeContext";
 
 interface MetricData {
   ano: number;
-  lpa: string;
-  vpa: string;
   ebitda: string;
   marg_ebitda: string;
   roe: string;
@@ -56,8 +54,6 @@ const Tabela_Metricas: React.FC<Props> = ({ ticker, cnpj }) => {
         historicalMetrics[year] = {
           ano: year,
           preco_acao,
-          lpa: Number(metrics.financialData?.earningsPerShare || incomeStatement?.earningsPerShare || 0),
-          vpa: Number(metrics.financialData?.bookValuePerShare || balanceSheet?.bookValuePerShare || 0),
           ebitda: Number(metrics.financialData?.ebitda || incomeStatement?.ebitda || 0),
           marg_ebitda: Number(metrics.financialData?.ebitdaMargin || incomeStatement?.ebitdaMargin || 0),
           roe: Number(metrics.financialData?.returnOnEquity || balanceSheet?.returnOnEquity || 0) * 100,
@@ -78,8 +74,6 @@ const Tabela_Metricas: React.FC<Props> = ({ ticker, cnpj }) => {
 
       const formattedData = Object.values(historicalMetrics).map((item: any) => ({
         ano: item.ano,
-        lpa: item.lpa.toFixed(2),
-        vpa: item.vpa.toFixed(2),
         ebitda: `R$ ${item.ebitda.toFixed(2).replace(".", ",")}`,
         marg_ebitda: `${item.marg_ebitda.toFixed(2)}%`,
         roe: `${item.roe.toFixed(2)}%`,
@@ -102,8 +96,6 @@ const Tabela_Metricas: React.FC<Props> = ({ ticker, cnpj }) => {
   }, [fetchMetrics]);
 
   const metricas = [
-    { nome: "LPA", chave: "lpa" },
-    { nome: "VPA", chave: "vpa" },
     { nome: "EBITDA", chave: "ebitda" },
     { nome: "Margem EBITDA", chave: "marg_ebitda" },
     { nome: "ROE", chave: "roe" },

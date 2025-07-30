@@ -4,10 +4,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from typing import List
 from config import TICKER_TO_CNPJ, CVM_URLS, TEMP_DIR
 from cvm_scraper import download_and_extract, find_csv_files, load_csv_data
-from data_processor import process_company_data, extrair_dre_detalhado, process_capital_structure_data, process_fluxo_caixa_data
+from data_processor import (
+    process_company_data,
+    extrair_dre_detalhado,
+    process_capital_structure_data,
+    process_fluxo_caixa_data,
+    extrair_ativos_personalizados,
+    calcular_metricas,
+)
 from models import FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData
 from utils import normalize_cnpj, setup_temp_dir, cleanup_temp_dir, raise_not_found
 import pandas as pd
+import os
+import re
 
 app = FastAPI()
 
@@ -47,11 +56,18 @@ async def get_financials(cnpj: str):
     financials = []
 
     for url, _ in CVM_URLS:
-        year = url.split('_')[-2]
+        # Extração mais robusta do ano via regex para evitar erros
+        match = re.search(r'(\d{4})', url)
+        if not match:
+            print(f"Ano não encontrado em {url}, pulando...")
+            continue
+
+        year = int(match.group(1))
         print(f"Processando URL: {url} (Ano: {year})")
+
         try:
             download_and_extract(url, TEMP_DIR)
-            dre_file, bpa_file, _ = find_csv_files(TEMP_DIR, year)
+            dre_file, bpa_file, _ = find_csv_files(TEMP_DIR, str(year))
             if not dre_file or not bpa_file:
                 print(f"Arquivos DRE ou BPA não encontrados para o ano {year}")
                 continue
@@ -75,12 +91,12 @@ async def get_financials(cnpj: str):
                     if data and not any(f.Ano == str(year_exerc) for f in financials):
                         financials.append(data)
             else:
-                year_int = int(year)
-                if year_int == 2020:
+                # Fallback caso colunas DT_FIM_EXERC não existam
+                if year == 2020:
                     print(f"Ignorando ano 2020 (fallback) para CNPJ {normalized_cnpj}")
                     continue
-                data = process_company_data(normalized_cnpj, year_int, dre_df, bpa_df)
-                if data and not any(f.Ano == str(year_int) for f in financials):
+                data = process_company_data(normalized_cnpj, year, dre_df, bpa_df)
+                if data and not any(f.Ano == str(year) for f in financials):
                     financials.append(data)
         finally:
             cleanup_temp_dir(TEMP_DIR)
@@ -99,11 +115,17 @@ async def get_dre_detalhado(cnpj: str):
     dre_detalhado_list = []
 
     for url, _ in CVM_URLS:
-        year = url.split('_')[-2]
+        match = re.search(r'(\d{4})', url)
+        if not match:
+            print(f"Ano não encontrado em {url}, pulando...")
+            continue
+
+        year = int(match.group(1))
         print(f"Processando URL: {url} (Ano: {year})")
+
         try:
             download_and_extract(url, TEMP_DIR)
-            dre_file, _, _ = find_csv_files(TEMP_DIR, year)
+            dre_file, _, _ = find_csv_files(TEMP_DIR, str(year))
             if not dre_file:
                 print(f"Arquivo DRE não encontrado para o ano {year}")
                 continue
@@ -122,12 +144,11 @@ async def get_dre_detalhado(cnpj: str):
                     if dre_data and not any(d.ano == year_exerc for d in dre_detalhado_list):
                         dre_detalhado_list.append(dre_data)
             else:
-                year_int = int(year)
-                if year_int == 2020:
+                if year == 2020:
                     print(f"Ignorando ano 2020 (fallback) para CNPJ {normalized_cnpj}")
                     continue
-                dre_data = extrair_dre_detalhado(normalized_cnpj, year_int, dre_df)
-                if dre_data and not any(d.ano == year_int for d in dre_detalhado_list):
+                dre_data = extrair_dre_detalhado(normalized_cnpj, year, dre_df)
+                if dre_data and not any(d.ano == year for d in dre_detalhado_list):
                     dre_detalhado_list.append(dre_data)
         finally:
             cleanup_temp_dir(TEMP_DIR)
@@ -135,6 +156,43 @@ async def get_dre_detalhado(cnpj: str):
     if not dre_detalhado_list:
         raise_not_found("Dados DRE detalhados não encontrados")
     return sorted(dre_detalhado_list, key=lambda x: x.ano)
+
+@app.get("/ativos_personalizados/{cnpj}")
+async def get_ativos_personalizados(cnpj: str):
+    normalized_cnpj = normalize_cnpj(cnpj)
+    if normalized_cnpj not in [normalize_cnpj(c) for c in TICKER_TO_CNPJ.values()]:
+        raise_not_found("CNPJ não encontrado na base")
+
+    setup_temp_dir(TEMP_DIR)
+    resultados = []
+
+    for url, _ in CVM_URLS:
+        match = re.search(r'(\d{4})', url)
+        if not match:
+            print(f"Ano não encontrado em {url}, pulando...")
+            continue
+
+        year = int(match.group(1))
+
+        try:
+            download_and_extract(url, TEMP_DIR)
+            _, bpa_file, _ = find_csv_files(TEMP_DIR, str(year))
+            if not bpa_file:
+                print(f"Arquivo BPA não encontrado para o ano {year}, pulando...")
+                continue
+
+            _, bpa_df, _ = load_csv_data(None, bpa_file, None)
+            if bpa_df is not None and not bpa_df.empty:
+                dados = extrair_ativos_personalizados(normalized_cnpj, year, bpa_df)
+                if dados:
+                    resultados.append(dados)
+        finally:
+            cleanup_temp_dir(TEMP_DIR)
+
+    if not resultados:
+        raise_not_found("Dados de ativos personalizados não encontrados")
+
+    return sorted(resultados, key=lambda x: x['ano'])
 
 @app.get("/estrutura_capital/{cnpj}", response_model=List[CapitalStructureData])
 async def get_capital_structure(cnpj: str):
@@ -146,15 +204,21 @@ async def get_capital_structure(cnpj: str):
     estrutura = []
 
     for url, _ in CVM_URLS:
-        year = url.split('_')[-2]
+        match = re.search(r'(\d{4})', url)
+        if not match:
+            print(f"Ano não encontrado em {url}, pulando...")
+            continue
+
+        year = int(match.group(1))
+
         try:
             download_and_extract(url, TEMP_DIR)
-            dre_file, bpa_file, _ = find_csv_files(TEMP_DIR, year)
+            dre_file, bpa_file, _ = find_csv_files(TEMP_DIR, str(year))
             if not dre_file or not bpa_file:
                 continue
 
             dre_df, bpa_df, _ = load_csv_data(dre_file, bpa_file)
-            if 'DT_FIM_EXERC' in bpa_df.columns:
+            if 'DT_FIM_EXERC' in bpa_df.columns and 'DT_FIM_EXERC' in dre_df.columns:
                 bpa_df['DT_FIM_EXERC'] = pd.to_datetime(bpa_df['DT_FIM_EXERC'], errors='coerce')
                 bpa_df['ANO_EXERC'] = bpa_df['DT_FIM_EXERC'].dt.year
                 dre_df['DT_FIM_EXERC'] = pd.to_datetime(dre_df['DT_FIM_EXERC'], errors='coerce')
@@ -175,6 +239,58 @@ async def get_capital_structure(cnpj: str):
         raise_not_found("Dados de estrutura de capital não encontrados")
     return sorted(estrutura, key=lambda x: x.ano)
 
+@app.get("/metricas/{cnpj}")
+async def get_metricas_financeiras(cnpj: str):
+    normalized_cnpj = normalize_cnpj(cnpj)
+    if normalized_cnpj not in [normalize_cnpj(c) for c in TICKER_TO_CNPJ.values()]:
+        raise_not_found("CNPJ não encontrado na base")
+
+    setup_temp_dir(TEMP_DIR)
+    metricas = []
+
+    for url, _ in CVM_URLS:
+        filename = url.split('/')[-1]
+        name_without_ext = os.path.splitext(filename)[0]
+        year_str = name_without_ext.split('_')[-1]
+
+        try:
+            year = int(year_str)
+        except ValueError:
+            print(f"Ano inválido extraído de {url}: '{year_str}', pulando...")
+            continue
+
+        if year < 2021:
+            continue
+
+        try:
+            download_and_extract(url, TEMP_DIR)
+            dre_file, bpa_file, dfc_file = find_csv_files(TEMP_DIR, str(year))
+            if not dre_file or not bpa_file:
+                continue
+
+            dre_df, bpa_df, dfc_df = load_csv_data(dre_file, bpa_file, dfc_file)
+            dre_df['DT_FIM_EXERC'] = pd.to_datetime(dre_df['DT_FIM_EXERC'], errors='coerce')
+            dre_df['ANO_EXERC'] = dre_df['DT_FIM_EXERC'].dt.year
+            bpa_df['DT_FIM_EXERC'] = pd.to_datetime(bpa_df['DT_FIM_EXERC'], errors='coerce')
+            bpa_df['ANO_EXERC'] = bpa_df['DT_FIM_EXERC'].dt.year
+
+            for ano in dre_df['ANO_EXERC'].dropna().unique():
+                if int(ano) != year:
+                    continue
+                dre_year = dre_df[dre_df['ANO_EXERC'] == ano]
+                bpa_year = bpa_df[bpa_df['ANO_EXERC'] == ano]
+
+                dados = calcular_metricas(normalized_cnpj, int(ano), dre_year, bpa_year)
+                if dados:
+                    metricas.append(dados)
+        finally:
+            cleanup_temp_dir(TEMP_DIR)
+
+    if not metricas:
+        raise_not_found("Métricas não encontradas")
+
+    return sorted(metricas, key=lambda x: x['ano'])
+
 @app.get("/fluxo_caixa/{cnpj}", response_model=List[FluxoCaixaData])
 async def get_fluxo_caixa(cnpj: str):
     normalized_cnpj = normalize_cnpj(cnpj)
@@ -185,7 +301,13 @@ async def get_fluxo_caixa(cnpj: str):
     resultados = []
 
     for url, _ in CVM_URLS:
-        year_str = url.split('_')[-2]
+        match = re.search(r'(\d{4})', url)
+        if not match:
+            print(f"Ano não encontrado em {url}, pulando...")
+            continue
+
+        year_str = match.group(1)
+
         try:
             download_and_extract(url, TEMP_DIR)
             _, _, dfc_file = find_csv_files(TEMP_DIR, year_str)

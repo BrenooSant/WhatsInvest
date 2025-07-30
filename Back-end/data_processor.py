@@ -3,6 +3,62 @@ import pandas as pd
 from typing import Optional, List
 from models import FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData
 from utils import format_currency
+from utils import buscar_valor
+
+def calcular_metricas(cnpj: str, ano: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[dict]:
+    ebitda = buscar_valor(dre_df, ["EBITDA"], ano)
+    lucro = buscar_valor(dre_df, ["Lucro Líquido"], ano)
+    dividendos = buscar_valor(dre_df, ["Dividendo"], ano)
+    receita = buscar_valor(dre_df, ["Receita Líquida"], ano)
+    ativos = buscar_valor(bpa_df, ["Ativo Total"], ano)
+    passivos = buscar_valor(bpa_df, ["Passivo Total"], ano)
+    pl = buscar_valor(bpa_df, ["Patrimônio Líquido"], ano)
+
+
+    # Cálculos
+    margem_ebitda = (ebitda / receita * 100) if receita else 0
+    roa = (lucro / ativos * 100) if ativos else 0
+    roe = (lucro / pl * 100) if pl else 0
+    roic = ((lucro * 0.75) / (ativos - passivos) * 100) if ativos and passivos else 0
+    div_payout = (dividendos / lucro * 100) if lucro else 0
+
+    return {
+        "ano": ano,
+        "ebitda": ebitda,
+        "marg_ebitda": margem_ebitda,
+        "roe": roe,
+        "roa": roa,
+        "roic": roic,
+        "div_payout": div_payout
+    }
+
+
+
+from utils import buscar_valor, format_currency
+
+def extrair_ativos_personalizados(cnpj: str, ano: int, bpa_df) -> dict:
+    contas_desejadas = [
+        "Ativo Total",
+        "Ativo Circulante",
+        "Caixa",
+        "Securitização de recebíveis",
+        "Estoques",
+        "Ativo Não Circulante",
+        "Imobilizado",
+        "Intangível",
+        "Adiantamento a fornecedores",
+        "Depósitos Judiciais e Empréstimo Compulsórios",
+    ]
+
+    resultado = {"ano": ano}
+    for conta in contas_desejadas:
+        valor = buscar_valor([bpa_df], conta, ano)
+        resultado[conta] = format_currency(valor)
+
+    return resultado
+
+
+
 
 def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[FinancialData]:
     try:

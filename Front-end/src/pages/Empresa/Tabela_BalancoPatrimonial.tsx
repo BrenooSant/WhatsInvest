@@ -6,6 +6,7 @@ interface BalancoPatrimonialAno {
   ano: number;
   ativo_total: string;
   ativo_circulante: string;
+  // Caixa parece estar dentro de "Disponibilidades"? Seu backend usa "Disponibilidades"
   caixa: string;
   recebiveis: string;
   estoque: string;
@@ -34,49 +35,39 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
-    console.log(`[DEBUG] Iniciando requisição para CNPJ: ${cnpj}, URL: ${BACKEND_URL}/estrutura_capital/${cnpj}`);
     try {
-      const response = await axios.get(`${BACKEND_URL}/estrutura_capital/${cnpj}`);
-      console.log("[DEBUG] Resposta da API:", response.data);
-
+      const response = await axios.get(`${BACKEND_URL}/ativos_personalizados/${cnpj}`);
       const rawData = response.data;
+
       if (!Array.isArray(rawData) || rawData.length === 0) {
-        console.log("[DEBUG] Resposta vazia ou não é um array:", rawData);
         setData([]);
         setLoading(false);
         return;
       }
 
-      const formatado: BalancoPatrimonialAno[] = rawData.map((item: any) => {
-        const ano = parseInt(item.ano ?? item.Ano);
-        const formattedItem = {
-          ano,
-          ativo_total: item.ativo_total ?? "N/D",
-          ativo_circulante: item.ativo_circulante ?? "N/D",
-          caixa: item.disponibilidades ?? "N/D",
-          recebiveis: item.recebiveis ?? "N/D",
-          estoque: item.estoque ?? "N/D",
-          ativo_nao_circulante: item.ativo_nao_circulante ?? "N/D",
-          imobilizado: item.imobilizado ?? "N/D",
-          intangivel: item.intangivel ?? "N/D",
-          passivo_total: item.passivo_total ?? "N/D",
-          passivo_circulante: item.exigivel_curto_prazo ?? "N/D",
-          fornecedores: item.fornecedores ?? "N/D",
-          emprestimos_cp: item.emprestimos_cp ?? "N/D",
-          passivo_nao_circulante: item.passivo_nao_circulante ?? "N/D",
-          emprestimos_lp: item.divida_bruta ?? "N/D",
-          patrimonio_liquido: item.patrimonio_liquido ?? "N/D",
-        };
-        console.log(`[DEBUG] Item formatado para ano ${ano}:`, formattedItem);
-        return formattedItem;
-      });
+      // Mapeia o JSON para o formato esperado (camelCase e propriedades corretas)
+      const formatado: BalancoPatrimonialAno[] = rawData.map((item: any) => ({
+        ano: item.ano,
+        ativo_total: item["Ativo Total"] ?? "N/D",
+        ativo_circulante: item["Ativo Circulante"] ?? "N/D",
+        caixa: item["Disponibilidades"] ?? "N/D",
+        recebiveis: item["Securitização de recebíveis"] ?? "N/D",
+        estoque: item["Estoques"] ?? "N/D",
+        ativo_nao_circulante: item["Ativo Não Circulante"] ?? "N/D",
+        imobilizado: item["Imobilização"] ?? "N/D",
+        intangivel: item["Intangível"] ?? "N/D",
+        passivo_total: "N/D", // seu JSON não tem passivo, pode adaptar se tiver em outro endpoint
+        passivo_circulante: "N/D",
+        fornecedores: "N/D",
+        emprestimos_cp: item["Empréstimo Compulsórios"] ?? "N/D",
+        passivo_nao_circulante: "N/D",
+        emprestimos_lp: "N/D",
+        patrimonio_liquido: "N/D",
+      }));
 
-      console.log("[DEBUG] Dados formatados:", formatado);
       setData(formatado);
     } catch (err: any) {
-      const errorMsg = `Erro ao carregar dados do balanço patrimonial: ${err.message}`;
-      console.error("[ERROR] Erro na requisição:", err.response?.data || err);
-      setError(errorMsg);
+      setError(`Erro ao carregar dados do balanço patrimonial: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -105,8 +96,6 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
   ];
 
   const anos = data.map((item) => item.ano).sort();
-  console.log("[DEBUG] Anos disponíveis:", anos);
-  console.log("[DEBUG] Dados para renderização:", data);
 
   if (loading) return <p className={`text-sm ${isDarkMode ? "text-gray-300" : "text-gray-500"}`}>Carregando...</p>;
   if (error) return <p className="text-red-600">{error}</p>;
@@ -152,7 +141,6 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
                 {anos.map((ano) => {
                   const item = data.find((d) => d.ano === ano);
                   const valor = item ? (item as any)[coluna.chave] : "N/D";
-                  console.log(`[DEBUG] Renderizando ${coluna.chave} para ano ${ano}: ${valor}`);
                   return (
                     <td
                       key={`${coluna.chave}-${ano}`}
