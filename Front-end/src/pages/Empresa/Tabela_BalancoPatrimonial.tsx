@@ -47,23 +47,24 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
 
       // Mapeia o JSON para o formato esperado (camelCase e propriedades corretas)
       const formatado: BalancoPatrimonialAno[] = rawData.map((item: any) => ({
-        ano: item.ano,
-        ativo_total: item["Ativo Total"] ?? "N/D",
-        ativo_circulante: item["Ativo Circulante"] ?? "N/D",
-        caixa: item["Disponibilidades"] ?? "N/D",
-        recebiveis: item["Securitização de recebíveis"] ?? "N/D",
-        estoque: item["Estoques"] ?? "N/D",
-        ativo_nao_circulante: item["Ativo Não Circulante"] ?? "N/D",
-        imobilizado: item["Imobilização"] ?? "N/D",
-        intangivel: item["Intangível"] ?? "N/D",
-        passivo_total: "N/D", // seu JSON não tem passivo, pode adaptar se tiver em outro endpoint
-        passivo_circulante: "N/D",
-        fornecedores: "N/D",
-        emprestimos_cp: item["Empréstimo Compulsórios"] ?? "N/D",
-        passivo_nao_circulante: "N/D",
-        emprestimos_lp: "N/D",
-        patrimonio_liquido: "N/D",
-      }));
+          ano: item.ano,
+          ativo_total: item["Ativo Total"] ?? "N/D",
+          ativo_circulante: item["Ativo Circulante"] ?? "N/D",
+          caixa: item["Caixa"] ?? "N/D",                   
+          recebiveis: item["Securitização de recebíveis"] ?? "N/D",
+          estoque: item["Estoques"] ?? "N/D",
+          ativo_nao_circulante: item["Ativo Não Circulante"] ?? "N/D",
+          imobilizado: item["Imobilizado"] ?? "N/D",       
+          intangivel: item["Intangível"] ?? "N/D",
+          passivo_total: "N/D",
+          passivo_circulante: "N/D",
+          fornecedores: item["Adiantamento a fornecedores"] ?? "N/D",
+          emprestimos_cp: item["Empréstimo Compulsórios"] ?? "N/D",
+          passivo_nao_circulante: "N/D",
+          emprestimos_lp: "N/D",
+          patrimonio_liquido: "N/D",
+}));
+
 
       setData(formatado);
     } catch (err: any) {
