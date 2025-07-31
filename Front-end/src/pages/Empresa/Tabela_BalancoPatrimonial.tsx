@@ -6,7 +6,6 @@ interface BalancoPatrimonialAno {
   ano: number;
   ativo_total: string;
   ativo_circulante: string;
-  // Caixa parece estar dentro de "Disponibilidades"? Seu backend usa "Disponibilidades"
   caixa: string;
   recebiveis: string;
   estoque: string;
@@ -36,35 +35,49 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
 
   const fetchData = useCallback(async () => {
     try {
-      const response = await axios.get(`${BACKEND_URL}/ativos_personalizados/${cnpj}`);
-      const rawData = response.data;
+      // Busca dados dos dois endpoints em paralelo
+      const [ativosResponse, passivosResponse] = await Promise.all([
+        axios.get(`${BACKEND_URL}/ativos_personalizados/${cnpj}`),
+        axios.get(`${BACKEND_URL}/passivos_personalizados/${cnpj}`),
+      ]);
 
-      if (!Array.isArray(rawData) || rawData.length === 0) {
+      const ativosData = ativosResponse.data;
+      const passivosData = passivosResponse.data;
+
+      // Verifica se os dados são arrays válidos
+      if (!Array.isArray(ativosData) || !Array.isArray(passivosData)) {
         setData([]);
         setLoading(false);
         return;
       }
 
-      // Mapeia o JSON para o formato esperado (camelCase e propriedades corretas)
-      const formatado: BalancoPatrimonialAno[] = rawData.map((item: any) => ({
-          ano: item.ano,
-          ativo_total: item["Ativo Total"] ?? "N/D",
-          ativo_circulante: item["Ativo Circulante"] ?? "N/D",
-          caixa: item["Caixa"] ?? "N/D",                   
-          recebiveis: item["Securitização de recebíveis"] ?? "N/D",
-          estoque: item["Estoques"] ?? "N/D",
-          ativo_nao_circulante: item["Ativo Não Circulante"] ?? "N/D",
-          imobilizado: item["Imobilizado"] ?? "N/D",       
-          intangivel: item["Intangível"] ?? "N/D",
-          passivo_total: "N/D",
-          passivo_circulante: "N/D",
-          fornecedores: item["Adiantamento a fornecedores"] ?? "N/D",
-          emprestimos_cp: item["Empréstimo Compulsórios"] ?? "N/D",
-          passivo_nao_circulante: "N/D",
-          emprestimos_lp: "N/D",
-          patrimonio_liquido: "N/D",
-}));
+      // Combina os anos disponíveis de ambos os endpoints
+      const anos = [...new Set([...ativosData.map((d: any) => d.ano), ...passivosData.map((d: any) => d.ano)])].sort();
 
+      // Mapeia os dados para o formato esperado
+      const formatado: BalancoPatrimonialAno[] = anos.map((ano) => {
+        const ativoItem = ativosData.find((d: any) => d.ano === ano) || {};
+        const passivoItem = passivosData.find((d: any) => d.ano === ano) || {};
+
+        return {
+          ano,
+          ativo_total: ativoItem["Ativo Total"] ?? "N/D",
+          ativo_circulante: ativoItem["Ativo Circulante"] ?? "N/D",
+          caixa: ativoItem["Caixa"] ?? "N/D",
+          recebiveis: ativoItem["Securitização de recebíveis"] ?? "N/D",
+          estoque: ativoItem["Estoques"] ?? "N/D",
+          ativo_nao_circulante: ativoItem["Ativo Não Circulante"] ?? "N/D",
+          imobilizado: ativoItem["Imobilizado"] ?? "N/D",
+          intangivel: ativoItem["Intangível"] ?? "N/D",
+          fornecedores: ativoItem["Adiantamento a fornecedores"] ?? "N/D",
+          emprestimos_cp: ativoItem["Depósitos Judiciais e Empréstimo Compulsórios"] ?? "N/D",
+          passivo_total: passivoItem["Passivo Total"] ?? "N/D",
+          passivo_circulante: passivoItem["Passivo Circulante"] ?? "N/D",
+          passivo_nao_circulante: passivoItem["Passivo Não Circulante"] ?? "N/D",
+          emprestimos_lp: "N/D", // Ajuste se o backend incluir essa conta
+          patrimonio_liquido: passivoItem["Patrimônio Líquido"] ?? "N/D", // Inclua se o endpoint BPP retornar
+        };
+      });
 
       setData(formatado);
     } catch (err: any) {

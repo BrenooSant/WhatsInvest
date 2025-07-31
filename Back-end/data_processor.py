@@ -59,6 +59,21 @@ def extrair_ativos_personalizados(cnpj: str, ano: int, bpa_df) -> dict:
 
 
 
+def extrair_passivos_personalizados(cnpj: str, ano: int, bpp_df) -> dict:
+    contas_desejadas = [
+        "Passivo Total",
+        "Passivo Circulante",
+        "Passivo Não Circulante",
+        # Adicione outras contas do BPP, se necessário, como "Patrimônio Líquido"
+    ]
+
+    resultado = {"ano": ano, "cnpj": cnpj}
+    for conta in contas_desejadas:
+        valor = buscar_valor([bpp_df], conta, ano) if bpp_df is not None else None
+        resultado[conta] = format_currency(valor) if valor is not None else "N/D"
+
+    return resultado
+
 
 def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[FinancialData]:
     try:
@@ -177,42 +192,26 @@ def extrair_dre_detalhado(cnpj: str, year: int, dre_df: pd.DataFrame) -> Optiona
         margem_liquida=margem_liquida
     )
 
-def process_capital_structure_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[CapitalStructureData]:
-    try:
-        dre_company = dre_df[dre_df['CNPJ_CIA'] == cnpj]
-        bpa_company = bpa_df[bpa_df['CNPJ_CIA'] == cnpj]
-        
-        if dre_company.empty or bpa_company.empty:
-            return None
-
-        pl = bpa_company[bpa_company['DS_CONTA'].str.contains("patrimônio líquido", case=False, na=False)]['VL_CONTA'].sum()
-        disponibilidades = bpa_company[bpa_company['DS_CONTA'].str.contains("caixa|disponibilidades", case=False, na=False)]['VL_CONTA'].sum()
-        exigivel_financeiro = bpa_company[bpa_company['DS_CONTA'].str.contains("empréstimos|financiamentos", case=False, na=False)]['VL_CONTA'].sum()
-        exigivel_curto_prazo = bpa_company[bpa_company['DS_CONTA'].str.contains("passivo circulante", case=False, na=False)]['VL_CONTA'].sum()
-
-        divida_bruta = exigivel_financeiro
-        divida_liquida = divida_bruta - disponibilidades
-
-        ebitda_row = dre_company[dre_company['DS_CONTA'].str.contains("ebitda", case=False, na=False)]
-        ebitda = ebitda_row['VL_CONTA'].iloc[0] if not ebitda_row.empty else 1
-
-        divida_bruta_pl = divida_bruta / pl if pl != 0 else 0
-        divida_liq_ebitda = divida_liquida / ebitda if ebitda != 0 else 0
-
-        return CapitalStructureData(
-            ano=year,
-            patrimonio_liquido=format_currency(pl),
-            disponibilidades=format_currency(disponibilidades),
-            divida_bruta=format_currency(divida_bruta),
-            divida_liquida=format_currency(divida_liquida),
-            divida_bruta_pl=f"{divida_bruta_pl:.2f}",
-            divida_liquida_ebitda=f"{divida_liq_ebitda:.2f}",
-            exigivel_financeiro=format_currency(exigivel_financeiro),
-            exigivel_curto_prazo=format_currency(exigivel_curto_prazo),
-        )
-    except Exception as e:
-        print(f"Erro ao processar estrutura de capital para {cnpj} no ano {year}: {str(e)}")
+def process_capital_structure_data(bpa_df: pd.DataFrame, bpp_df: pd.DataFrame, ano: int) -> Optional[CapitalStructureData]:
+    def buscar_valor(df: pd.DataFrame, termos: list[str]) -> Optional[float]:
+        for termo in termos:
+            linha = df[df['descricao_conta'].str.lower().str.contains(termo.lower(), na=False)]
+            if not linha.empty:
+                return linha.iloc[0]['valor']
         return None
+
+    disponibilidades = buscar_valor(bpa_df, ["caixa", "disponibilidades"]) or 0.0
+    divida_bruta = buscar_valor(bpp_df, ["Empréstimos e Financiamentos", "empréstimos", "financiamentos"]) or 0.0
+    divida_liquida = divida_bruta - disponibilidades
+
+    return CapitalStructureData(
+        ano=ano,
+        disponibilidades=format_currency(disponibilidades),
+        divida_bruta=format_currency(divida_bruta),
+        divida_liquida=format_currency(divida_liquida),
+    )
+
+
 
 def process_fluxo_caixa_data(cnpj: str, year: int, dfc_df: pd.DataFrame) -> Optional[FluxoCaixaData]:
     try:
@@ -233,9 +232,9 @@ def process_fluxo_caixa_data(cnpj: str, year: int, dfc_df: pd.DataFrame) -> Opti
             print(f"Nenhum valor encontrado para termos: {termos}")
             return 0
 
-        fco = get_val(["atividades operacionais", "fluxo de caixa das atividades operacionais"])
-        fci = get_val(["atividades de investimento", "fluxo de caixa das atividades de investimento"])
-        financiamento = get_val(["atividades de financiamento", "fluxo de caixa das atividades de financiamento"])
+        fco = get_val(["caixa líquido atividades operacionais"])
+        fci = get_val(["caixa líquido atividades de investimento"])
+        fcf = get_val(["caixa líquido atividades de financiamento"])
         capex = get_val(["aquisição de imobilizado", "compra de imobilizado", "investimentos em imobilizado"])
 
         lucro = 0
@@ -248,9 +247,8 @@ def process_fluxo_caixa_data(cnpj: str, year: int, dfc_df: pd.DataFrame) -> Opti
             else:
                 print(f"Lucro não encontrado para '{termo}'")
 
-        fcf = fco + fci
-        fct = fco + fci + financiamento
-        fcl = fco - capex
+        fct = fco + fci + fcf  # Fluxo de Caixa Total
+        fcl = fco - capex      # Fluxo de Caixa Livre (proxy)
 
         def safe_div(a, b):
             return f"{(a / b):.2f}" if b else "N/A"

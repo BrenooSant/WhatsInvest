@@ -10,7 +10,7 @@ def normalize_cnpj(cnpj: str) -> str:
 
 def format_currency(value: float) -> str:
     if value == 0:
-        return "N/A"
+        return "00"
     return f"R$ {value:,.2f}".replace(",", "v").replace(".", ",").replace("v", ".")
 
 def setup_temp_dir(temp_dir: str):

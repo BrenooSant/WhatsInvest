@@ -31,10 +31,11 @@ def find_csv_files(extract_to: str, year: str):
             dre_file = os.path.join(extract_to, file_name)
         if 'bpa_con' in file_lower and year in file_lower and file_lower.endswith('.csv'):
             bpa_file = os.path.join(extract_to, file_name)
-        if 'dfc_con' in file_lower and year in file_lower and file_lower.endswith('.csv'):
+        if 'dfc_mi_con' in file_lower and year in file_lower and file_lower.endswith('.csv'):  # ✅ corrigido
             dfc_file = os.path.join(extract_to, file_name)
     print(f"Arquivos encontrados: DRE={dre_file}, BPA={bpa_file}, DFC={dfc_file}")
     return dre_file, bpa_file, dfc_file
+
 
 def load_csv_data(dre_file: str, bpa_file: str, dfc_file: str = None):
     dfs = {}

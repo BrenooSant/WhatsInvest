@@ -6,6 +6,7 @@ interface FluxoCaixaAno {
   ano: number;
   fco: string;
   fci: string;
+  fcf: string;
   fct: string;
   fcl: string;
   fci_ll: string;
@@ -18,7 +19,7 @@ type Props = {
   cnpj: string;
 };
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:8000";
 
 const Tabela_FluxoCaixa: React.FC<Props> = ({ cnpj }) => {
   const { isDarkMode } = useTheme();
@@ -31,31 +32,34 @@ const Tabela_FluxoCaixa: React.FC<Props> = ({ cnpj }) => {
     try {
       const response = await axios.get(`${BACKEND_URL}/fluxo_caixa/${cnpj}`);
       console.log("[DEBUG] Resposta da API:", response.data);
-      const rawData = response.data;
-
+      
       const anosDesejados = [2021, 2022, 2023, 2024];
-      const formatado: FluxoCaixaAno[] = [];
-
-      anosDesejados.forEach((ano) => {
-        const item = rawData.find((d: any) => parseInt(d.ano ?? d.Ano) === ano);
-        if (item) {
-          formatado.push({
-            ano,
-            fco: item.fco ?? item.FCO ?? "N/D",
-            fci: item.fci ?? item.FCI ?? "N/D",
-            fct: item.fct ?? item.FCT ?? "N/D",
-            fcl: item.fcl ?? item.FCL ?? "N/D",
-            fci_ll: item.fci_ll ?? item["FCI/LL"] ?? "N/D",
-            capex: item.capex ?? item.CAPEX ?? "N/D",
-            capex_ll: item.capex_ll ?? item["CAPEX/LL"] ?? "N/D",
-            capex_fco: item.capex_fco ?? item["CAPEX/FCO"] ?? "N/D",
-          });
-        }
-      });
+      const formatado: FluxoCaixaAno[] = anosDesejados
+        .map((ano) => {
+          const item = response.data.find((d: any) => d.ano === ano);
+          return item
+            ? {
+                ano,
+                fco: item.fco || "N/D",
+                fci: item.fci || "N/D",
+                fcf: item.fcf || "N/D",
+                fct: item.fct || "N/D",
+                fcl: item.fcl || "N/D",
+                fci_ll: item.fci_ll || "N/D",
+                capex: item.capex || "N/D",
+                capex_ll: item.capex_ll || "N/D",
+                capex_fco: item.capex_fco || "N/D",
+              }
+            : null;
+        })
+        .filter((item): item is FluxoCaixaAno => item !== null);
 
       setData(formatado);
-    } catch (err) {
-      setError("Erro ao carregar dados do fluxo de caixa");
+    } catch (err: any) {
+      const errorMessage = err.response?.status === 404
+        ? "CNPJ não encontrado na base de dados"
+        : "Erro ao carregar dados do fluxo de caixa";
+      setError(errorMessage);
       console.error("Erro:", err);
     } finally {
       setLoading(false);
@@ -63,12 +67,16 @@ const Tabela_FluxoCaixa: React.FC<Props> = ({ cnpj }) => {
   }, [cnpj]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (cnpj) {
+      setLoading(true);
+      fetchData();
+    }
+  }, [cnpj, fetchData]);
 
   const colunas = [
     { nome: "FCO", chave: "fco" },
     { nome: "FCI", chave: "fci" },
+    { nome: "FCF", chave: "fcf" },
     { nome: "FCT", chave: "fct" },
     { nome: "FCL", chave: "fcl" },
     { nome: "FCI / LL", chave: "fci_ll" },
@@ -81,6 +89,7 @@ const Tabela_FluxoCaixa: React.FC<Props> = ({ cnpj }) => {
 
   if (loading) return <p className={`text-sm ${isDarkMode ? "text-gray-300" : "text-gray-500"}`}>Carregando...</p>;
   if (error) return <p className="text-red-600">{error}</p>;
+  if (data.length === 0) return <p className={`text-sm ${isDarkMode ? "text-gray-300" : "text-gray-500"}`}>Nenhum dado disponível para o CNPJ fornecido.</p>;
 
   return (
     <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${isDarkMode ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white border-gray-300 text-black"}`}>
@@ -103,7 +112,7 @@ const Tabela_FluxoCaixa: React.FC<Props> = ({ cnpj }) => {
                 </td>
                 {anos.map((ano) => {
                   const item = data.find((d) => d.ano === ano);
-                  const valor = item ? (item as any)[coluna.chave] : "N/D";
+                  const valor = item ? item[coluna.chave as keyof FluxoCaixaAno] : "N/D";
                   return (
                     <td key={`${coluna.chave}-${ano}`} className={`p-4 border ${isDarkMode ? "border-[#525252] text-white" : "border-gray-300 text-black"}`}>
                       {valor}
