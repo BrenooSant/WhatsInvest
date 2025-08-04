@@ -52,3 +52,8 @@ def load_csv_data(dre_file: str, bpa_file: str, dfc_file: str = None):
             dfs['dfc'] = pd.read_csv(dfc_file, sep=',', encoding='utf-8')
         dfs['dfc']['CNPJ_CIA'] = dfs['dfc']['CNPJ_CIA'].apply(normalize_cnpj)
     return dfs.get('dre'), dfs.get('bpa'), dfs.get('dfc')
+
+def load_bpp_data(bpp_file: str) -> pd.DataFrame:
+    df = pd.read_csv(bpp_file, sep=';', encoding='latin1')
+    df['CNPJ_CIA'] = df['CNPJ_CIA'].apply(normalize_cnpj)
+    return df

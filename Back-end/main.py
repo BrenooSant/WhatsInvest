@@ -3,8 +3,10 @@ from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List
 from config import TICKER_TO_CNPJ, CVM_URLS, TEMP_DIR
-from cvm_scraper import download_and_extract, find_csv_files, load_csv_data
+from cvm_scraper import download_and_extract, find_csv_files, load_bpp_data, load_csv_data
 from data_processor import (
+    buscar_passivo,
+    extrair_capex,
     extrair_passivos_personalizados,
     process_company_data,
     extrair_dre_detalhado,
@@ -12,9 +14,11 @@ from data_processor import (
     process_fluxo_caixa_data,
     extrair_ativos_personalizados,
     calcular_metricas,
+    process_passivo_data,
+    extrair_patrimonio_liquido
 )
-from models import FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData
-from utils import normalize_cnpj, setup_temp_dir, cleanup_temp_dir, raise_not_found
+from models import CAPEXData, FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData, PatrimonioLiquidoData
+from utils import format_currency, normalize_cnpj, setup_temp_dir, cleanup_temp_dir, raise_not_found
 import pandas as pd
 import os
 import re
@@ -322,14 +326,68 @@ async def get_fluxo_caixa(cnpj: str):
         finally:
             cleanup_temp_dir(TEMP_DIR)
 
-    return sorted(resultados, key=lambda x: x.ano)
+    return sorted(resultados, key=lambda x: x.ano) 
 
 
-@app.get("/passivos_personalizados/{cnpj}")
-async def get_passivos_personalizados(cnpj: str):
+@app.get("/capex/{cnpj}", response_model=List[CAPEXData])
+async def get_capex(cnpj: str) -> List[CAPEXData]:
+    normalized_cnpj = normalize_cnpj(cnpj)
+    valid_cnpjs = set(normalize_cnpj(c) for c in TICKER_TO_CNPJ.values())
+    if not re.match(r'^\d{14}$', normalized_cnpj) or normalized_cnpj not in valid_cnpjs:
+        print(f"CNPJ {normalized_cnpj} inválido ou não encontrado na base")
+        raise HTTPException(status_code=404, detail="CNPJ inválido ou não encontrado na base")
+
+    setup_temp_dir(TEMP_DIR)
+    resultados = []
+
+    try:
+        for url, _ in CVM_URLS:
+            match = re.search(r'(\d{4})', url)
+            if not match:
+                print(f"Ano não encontrado em {url}, pulando...")
+                continue
+            year = int(match.group(1))
+            if year < 2021:
+                print(f"Ignorando ano {year} para CNPJ {normalized_cnpj}")
+                continue
+
+            print(f"Processando URL: {url} (Ano: {year})")
+            try:
+                download_and_extract(url, TEMP_DIR)
+                _, _, dfc_file = find_csv_files(TEMP_DIR, str(year))
+                if not dfc_file:
+                    print(f"Arquivo DFC não encontrado para o ano {year}")
+                    continue
+
+                _, _, dfc_df = load_csv_data(None, None, dfc_file)
+                dfc_df['DT_FIM_EXERC'] = pd.to_datetime(dfc_df['DT_FIM_EXERC'], errors='coerce')
+                if dfc_df['DT_FIM_EXERC'].isna().any():
+                    print(f"Datas inválidas em DT_FIM_EXERC para o ano {year}")
+                    continue
+
+                capex_data = extrair_capex(year, dfc_df, normalized_cnpj)
+                if capex_data and not any(r["ano"] == capex_data["ano"] for r in resultados):
+                    resultados.append(capex_data)
+            except (FileNotFoundError, pd.errors.ParserError) as e:
+                print(f"Erro ao processar ano {year}: {str(e)}")
+                continue
+    finally:
+        cleanup_temp_dir(TEMP_DIR)
+
+    if not resultados:
+        print(f"Nenhum dado de CAPEX encontrado para o CNPJ {normalized_cnpj}")
+        raise HTTPException(status_code=404, detail="CAPEX não encontrado para o CNPJ fornecido")
+
+    return sorted(resultados, key=lambda x: x["ano"])
+
+
+
+@app.get("/passivo/{cnpj}", response_model=List[PassivoData])
+async def get_passivo(cnpj: str):
     normalized_cnpj = normalize_cnpj(cnpj)
     if normalized_cnpj not in [normalize_cnpj(c) for c in TICKER_TO_CNPJ.values()]:
-        raise HTTPException(status_code=404, detail="CNPJ não encontrado na base")
+        logger.error(f"CNPJ {normalized_cnpj} não encontrado na base")
+        raise_not_found("CNPJ não encontrado na base")
 
     setup_temp_dir(TEMP_DIR)
     resultados = []
@@ -337,29 +395,113 @@ async def get_passivos_personalizados(cnpj: str):
     for url, _ in CVM_URLS:
         match = re.search(r'(\d{4})', url)
         if not match:
-            print(f"Ano não encontrado em {url}, pulando...")
+            logger.warning(f"Ano não encontrado em {url}, pulando...")
             continue
 
         year = int(match.group(1))
+        logger.info(f"Processando URL: {url} (Ano: {year})")
 
         try:
-            download_and_extract(url, TEMP_DIR)
-            _, bpp_file, _ = find_csv_files(TEMP_DIR, str(year))
-            if not bpp_file:
-                print(f"Arquivo BPP não encontrado para o ano {year}, pulando...")
+            extracted_files = download_and_extract(url, TEMP_DIR)
+            # Encontrar o caminho do arquivo BPP
+            for file_name in extracted_files:
+                if "bpp_con" in file_name.lower() and str(year) in file_name:
+                    bpp_path = os.path.join(TEMP_DIR, file_name)
+                    break
+            else:
+                logger.warning(f"Arquivo BPP não encontrado para o ano {year}, pulando...")
                 continue
 
-            _, bpp_df, _ = load_csv_data(None, bpp_file, None)
-            if bpp_df is not None and not bpp_df.empty:
-                dados = extrair_passivos_personalizados(normalized_cnpj, year, bpp_df)
+            logger.info(f"Carregando arquivo BPP: {bpp_path}")
+            bpp_df = load_bpp_data(bpp_path)
+
+            # Filtrar pelo CNPJ e ano
+            bpp_df['DT_FIM_EXERC'] = pd.to_datetime(bpp_df['DT_FIM_EXERC'], errors='coerce')
+            bpp_df = bpp_df[
+                (bpp_df['CNPJ_CIA'] == normalized_cnpj) &
+                (bpp_df['DT_FIM_EXERC'].dt.year == year)
+            ]
+
+            if not bpp_df.empty:
+                dados = process_passivo_data(bpp_df, year)
                 if dados:
+                    logger.info(f"Dados de passivo encontrados para o ano {year}")
                     resultados.append(dados)
+                else:
+                    logger.warning(f"Nenhum dado de passivo processado para o ano {year}")
+            else:
+                logger.warning(f"Dados BPP vazios após filtro de CNPJ e ano {year}")
+
         except Exception as e:
-            print(f"Erro ao processar ano {year}: {str(e)}")
+            logger.error(f"Erro ao processar ano {year}: {str(e)}")
         finally:
             cleanup_temp_dir(TEMP_DIR)
 
     if not resultados:
-        raise HTTPException(status_code=404, detail="Dados de passivos personalizados não encontrados")
+        logger.error(f"Nenhum dado de passivo encontrado para o CNPJ {normalized_cnpj}")
+        raise_not_found("Dados de passivo não encontrados")
 
-    return sorted(resultados, key=lambda x: x['ano'])
+    logger.info(f"Retornando {len(resultados)} resultados para o CNPJ {normalized_cnpj}")
+    return sorted(resultados, key=lambda x: x.ano)
+
+
+@app.get("/patrimonio_liquido/{cnpj}", response_model=List[PatrimonioLiquidoData])
+async def get_patrimonio_liquido(cnpj: str):
+    normalized_cnpj = normalize_cnpj(cnpj)
+    if normalized_cnpj not in [normalize_cnpj(c) for c in TICKER_TO_CNPJ.values()]:
+        logger.error(f"CNPJ {normalized_cnpj} não encontrado na base")
+        raise_not_found("CNPJ não encontrado na base")
+
+    setup_temp_dir(TEMP_DIR)
+    resultados = []
+
+    for url, _ in CVM_URLS:
+        match = re.search(r'(\d{4})', url)
+        if not match:
+            logger.warning(f"Ano não encontrado em {url}, pulando...")
+            continue
+
+        year = int(match.group(1))
+        logger.info(f"Processando URL: {url} (Ano: {year})")
+
+        try:
+            extracted_files = download_and_extract(url, TEMP_DIR)
+            for file_name in extracted_files:
+                if "bpp_con" in file_name.lower() and str(year) in file_name:
+                    bpp_path = os.path.join(TEMP_DIR, file_name)
+                    break
+            else:
+                logger.warning(f"Arquivo BPP não encontrado para o ano {year}, pulando...")
+                continue
+
+            bpp_df = load_bpp_data(bpp_path)
+
+            bpp_df['DT_FIM_EXERC'] = pd.to_datetime(bpp_df['DT_FIM_EXERC'], errors='coerce')
+            bpp_df = bpp_df[
+                (bpp_df['CNPJ_CIA'] == normalized_cnpj) &
+                (bpp_df['DT_FIM_EXERC'].dt.year == year)
+            ]
+
+            if not bpp_df.empty:
+                valor = extrair_patrimonio_liquido(bpp_df)
+                if valor is not None:
+                    resultados.append({
+                        "ano": year,
+                        "valor": round(valor, 2)
+                    })
+                    logger.info(f"Patrimônio Líquido encontrado para {year}: {valor}")
+                else:
+                    logger.warning(f"Conta de Patrimônio Líquido não encontrada no ano {year}")
+            else:
+                logger.warning(f"BPP vazio para o CNPJ {normalized_cnpj} no ano {year}")
+
+        except Exception as e:
+            logger.error(f"Erro ao processar ano {year}: {str(e)}")
+        finally:
+            cleanup_temp_dir(TEMP_DIR)
+
+    if not resultados:
+        logger.error(f"Nenhum dado de patrimônio líquido encontrado para {normalized_cnpj}")
+        raise_not_found("Dados de patrimônio líquido não encontrados")
+
+    return sorted(resultados, key=lambda x: x["ano"])

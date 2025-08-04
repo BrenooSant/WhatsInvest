@@ -44,4 +44,19 @@ class FluxoCaixaData(BaseModel):
     fci_ll: str
     capex: str
     capex_ll: str
-    capex_fco: str
+    capex_fco: str                                                                  
+
+class CAPEXData(BaseModel): 
+    ano: int
+    capex: float
+
+class PassivoData(BaseModel):
+    ano: int
+    passivo_circulante: str
+    passivo_nao_circulante: str
+    passivo_total: str
+
+class PatrimonioLiquidoData(BaseModel):
+    ano: int
+    valor: float
+    

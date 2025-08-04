@@ -1,7 +1,8 @@
 # data_processor.py
+from fastapi import logger
 import pandas as pd
 from typing import Optional, List
-from models import FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData
+from models import FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData
 from utils import format_currency
 from utils import buscar_valor
 
@@ -268,3 +269,149 @@ def process_fluxo_caixa_data(cnpj: str, year: int, dfc_df: pd.DataFrame) -> Opti
     except Exception as e:
         print(f"Erro ao processar fluxo de caixa para {cnpj} no ano {year}: {str(e)}")
         return None
+
+def buscar_passivo(df: pd.DataFrame, termos: list[str]) -> float:
+    """
+    Busca o valor aproximado de uma conta no DataFrame (com contains, não match exato).
+    """
+    for termo in termos:
+        linha = df[df["DS_CONTA"].str.lower().str.contains(termo.lower(), na=False)]
+        if not linha.empty:
+            try:
+                return float(linha["VL_CONTA"].values[0])
+            except:
+                continue
+    return 0.0
+
+def extrair_capex(ano: int, dfc_df: pd.DataFrame, cnpj: str) -> Optional[dict]:
+    # Validação de colunas
+    required_columns = ['CNPJ_CIA', 'DT_FIM_EXERC', 'DS_CONTA', 'VL_CONTA']
+    if not all(col in dfc_df.columns for col in required_columns):
+        print(f"Colunas obrigatórias ausentes no DataFrame para o ano {ano}")
+        return None
+
+    # Converter VL_CONTA para numérico
+    dfc_df['VL_CONTA'] = pd.to_numeric(dfc_df['VL_CONTA'], errors='coerce')
+    if dfc_df['VL_CONTA'].isna().any():
+        print(f"Valores inválidos em VL_CONTA para o ano {ano}")
+        return None
+
+    # Filtrar por ano e CNPJ
+    dfc_ano = dfc_df[(dfc_df['DT_FIM_EXERC'].dt.year == ano) & (dfc_df['CNPJ_CIA'] == cnpj)]
+    if dfc_ano.empty:
+        print(f"Nenhum dado encontrado para o ano {ano} e CNPJ {cnpj}")
+        return None
+
+    termos_capex = [
+        'aquisição de imobilizado',
+        'adições ao imobilizado',
+        'investimentos em imobilizado',
+        'aquisição de ativos imobilizados',
+        'aquisição de ativos não circulantes',
+        'investimentos em ativos não circulantes',
+        'adições ao ativo intangível',
+        'aquisição de intangíveis',
+        'aquisição de ativos intangíveis',
+        'adições ao ativo permanente',
+        'adições ao imobilizado e intangível'
+    ]
+
+    # Combinar termos em um padrão regex
+    pattern = '|'.join(termos_capex)
+    linhas_capex = dfc_ano[dfc_ano['DS_CONTA'].str.contains(pattern, case=False, na=False, regex=True)]
+
+    if not linhas_capex.empty:
+        capex_total = float(linhas_capex['VL_CONTA'].abs().sum())  # Converter np.float64 para float
+        return {"ano": ano, "capex": round(capex_total, 2)}
+    
+    return None
+
+
+def process_fluxo_caixa_data(cnpj: str, year: int, dfc_df: pd.DataFrame) -> Optional[FluxoCaixaData]:
+    try:
+        dfc_filtrado = dfc_df[dfc_df['CNPJ_CIA'] == cnpj]
+        if dfc_filtrado.empty:
+            print(f"Sem dados no DFC para o ano {year} e CNPJ {cnpj}")
+            return None
+
+        print(f"Contas disponíveis em DS_CONTA: {dfc_filtrado['DS_CONTA'].unique().tolist()}")
+
+        def get_val(termos):
+            for termo in termos:
+                row = dfc_filtrado[dfc_filtrado['DS_CONTA'].str.contains(termo, case=False, na=False)]
+                if not row.empty:
+                    valor = row['VL_CONTA'].iloc[0]
+                    print(f"Encontrado '{termo}' com valor: {valor}")
+                    return valor
+            print(f"Nenhum valor encontrado para termos: {termos}")
+            return 0
+
+        fco = get_val(["atividades operacionais", "fluxo de caixa das atividades operacionais"])
+        fci = get_val(["atividades de investimento", "fluxo de caixa das atividades de investimento"])
+        financiamento = get_val(["atividades de financiamento", "fluxo de caixa das atividades de financiamento"])
+        capex = get_val(["aquisição de imobilizado", "compra de imobilizado", "investimentos em imobilizado"])
+
+        lucro = 0
+        for termo in ["lucro líquido", "lucro liquido", "lucro líquido consolidado"]:
+            row = dfc_filtrado[dfc_filtrado['DS_CONTA'].str.contains(termo, case=False, na=False)]
+            if not row.empty:
+                lucro = row['VL_CONTA'].iloc[0]
+                print(f"Lucro encontrado para '{termo}': {lucro}")
+                break
+            else:
+                print(f"Lucro não encontrado para '{termo}'")
+
+        fcf = fco + fci
+        fct = fco + fci + financiamento
+        fcl = fco - capex
+
+        def safe_div(a, b):
+            return f"{(a / b):.2f}" if b else "N/A"
+
+        return FluxoCaixaData(
+            ano=year,
+            fco=format_currency(fco),
+            fci=format_currency(fci),
+            fcf=format_currency(fcf),
+            fct=format_currency(fct),
+            fcl=format_currency(fcl),
+            fci_ll=safe_div(fci, lucro),
+            capex=format_currency(capex),
+            capex_ll=safe_div(capex, lucro),
+            capex_fco=safe_div(capex, fco)
+        )
+    except Exception as e:
+        print(f"Erro ao processar fluxo de caixa para {cnpj} no ano {year}: {str(e)}")
+        return None            
+                         
+
+def process_passivo_data(bpp_df: pd.DataFrame, ano: int) -> Optional[PassivoData]:
+    def get_val(termos: list[str]) -> Optional[float]:
+        for termo in termos:
+            valor = buscar_valor([bpp_df], termo, ano)
+            if valor != 0.0:
+                return valor
+        return None
+
+    circulante = get_val(["Passivo Circulante"])
+    nao_circulante = get_val(["Passivo Não Circulante", "Passivo Nao Circulante"])
+    total = get_val(["Passivo Total", "Total do Passivo", "Total do Passivo e Patrimônio Líquido"])
+
+    if circulante is None and nao_circulante is None and total is None:
+        logger.warning(f"Nenhum dado de passivo encontrado para o ano {ano}")
+        return None
+
+    return PassivoData(
+        ano=ano,
+        passivo_circulante=format_currency(circulante or 0.0),
+        passivo_nao_circulante=format_currency(nao_circulante or 0.0),
+        passivo_total=format_currency(total or 0.0),
+    )          
+
+def extrair_patrimonio_liquido(bpp_df: pd.DataFrame) -> float:
+    bpp_df_filtrado = bpp_df[
+        bpp_df['DS_CONTA'].str.contains("Patrimônio Líquido Consolidado", case=False, na=False)
+    ]
+    if bpp_df_filtrado.empty:
+        return None
+    return bpp_df_filtrado['VL_CONTA'].sum()

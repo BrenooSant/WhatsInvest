@@ -36,47 +36,50 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
   const fetchData = useCallback(async () => {
     try {
       // Busca dados dos dois endpoints em paralelo
-      const [ativosResponse, passivosResponse] = await Promise.all([
+      const [ativosResponse, passivoResponse, patrimonioResponse] = await Promise.all([
         axios.get(`${BACKEND_URL}/ativos_personalizados/${cnpj}`),
-        axios.get(`${BACKEND_URL}/passivos_personalizados/${cnpj}`),
+        axios.get(`${BACKEND_URL}/passivo/${cnpj}`),
+        axios.get(`${BACKEND_URL}/patrimonio_liquido/${cnpj}`)
       ]);
 
       const ativosData = ativosResponse.data;
-      const passivosData = passivosResponse.data;
+      const passivoData = passivoResponse.data;
+      const patrimonioData = patrimonioResponse.data
 
       // Verifica se os dados são arrays válidos
-      if (!Array.isArray(ativosData) || !Array.isArray(passivosData)) {
+      if (!Array.isArray(ativosData) || !Array.isArray(passivoData)) {
         setData([]);
         setLoading(false);
         return;
       }
 
       // Combina os anos disponíveis de ambos os endpoints
-      const anos = [...new Set([...ativosData.map((d: any) => d.ano), ...passivosData.map((d: any) => d.ano)])].sort();
+      const anos = [...new Set([...ativosData.map((d: any) => d.ano), ...passivoData.map((d: any) => d.ano)])].sort();
 
       // Mapeia os dados para o formato esperado
       const formatado: BalancoPatrimonialAno[] = anos.map((ano) => {
-        const ativoItem = ativosData.find((d: any) => d.ano === ano) || {};
-        const passivoItem = passivosData.find((d: any) => d.ano === ano) || {};
+      const ativoItem = ativosData.find((d: any) => d.ano === ano) || {};
+      const passivoItem = passivoData.find((d: any) => d.ano === ano) || {};
+      const patrimonioItem = patrimonioData.find((d: any) => d.ano === ano) || {};
 
-        return {
-          ano,
-          ativo_total: ativoItem["Ativo Total"] ?? "N/D",
-          ativo_circulante: ativoItem["Ativo Circulante"] ?? "N/D",
-          caixa: ativoItem["Caixa"] ?? "N/D",
-          recebiveis: ativoItem["Securitização de recebíveis"] ?? "N/D",
-          estoque: ativoItem["Estoques"] ?? "N/D",
-          ativo_nao_circulante: ativoItem["Ativo Não Circulante"] ?? "N/D",
-          imobilizado: ativoItem["Imobilizado"] ?? "N/D",
-          intangivel: ativoItem["Intangível"] ?? "N/D",
-          fornecedores: ativoItem["Adiantamento a fornecedores"] ?? "N/D",
-          emprestimos_cp: ativoItem["Depósitos Judiciais e Empréstimo Compulsórios"] ?? "N/D",
-          passivo_total: passivoItem["Passivo Total"] ?? "N/D",
-          passivo_circulante: passivoItem["Passivo Circulante"] ?? "N/D",
-          passivo_nao_circulante: passivoItem["Passivo Não Circulante"] ?? "N/D",
-          emprestimos_lp: "N/D", // Ajuste se o backend incluir essa conta
-          patrimonio_liquido: passivoItem["Patrimônio Líquido"] ?? "N/D", // Inclua se o endpoint BPP retornar
-        };
+      return {
+        ano,
+        ativo_total: ativoItem["Ativo Total"] ?? "N/D",
+        ativo_circulante: ativoItem["Ativo Circulante"] ?? "N/D",
+        caixa: ativoItem["Caixa"] ?? "N/D",
+        recebiveis: ativoItem["Securitização de recebíveis"] ?? "N/D",
+        estoque: ativoItem["Estoques"] ?? "N/D",
+        ativo_nao_circulante: ativoItem["Ativo Não Circulante"] ?? "N/D",
+        imobilizado: ativoItem["Imobilizado"] ?? "N/D",
+        intangivel: ativoItem["Intangível"] ?? "N/D",
+        fornecedores: ativoItem["Adiantamento a fornecedores"] ?? "N/D",
+        emprestimos_cp: ativoItem["Depósitos Judiciais e Empréstimo Compulsórios"] ?? "N/D",
+        passivo_total: passivoItem.passivo_total ?? "N/D", // Corrigido
+        passivo_circulante: passivoItem.passivo_circulante ?? "N/D", // Corrigido
+        passivo_nao_circulante: passivoItem.passivo_nao_circulante ?? "N/D", // Corrigido
+        emprestimos_lp: "N/D", // Ajuste se o backend incluir essa conta
+        patrimonio_liquido: patrimonioItem.valor ?? "N/D", // Verificar se o backend retorna isso
+      };
       });
 
       setData(formatado);

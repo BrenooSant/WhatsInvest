@@ -28,37 +28,45 @@ const Tabela_FluxoCaixa: React.FC<Props> = ({ cnpj }) => {
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
-    console.log(`[DEBUG] Iniciando requisição para CNPJ: ${cnpj}, URL: ${BACKEND_URL}/fluxo_caixa/${cnpj}`);
+    console.log(`[DEBUG] Iniciando requisições para CNPJ: ${cnpj}`);
+
     try {
-      const response = await axios.get(`${BACKEND_URL}/fluxo_caixa/${cnpj}`);
-      console.log("[DEBUG] Resposta da API:", response.data);
-      
+      const [fluxoResponse, capexResponse] = await Promise.all([
+        axios.get(`${BACKEND_URL}/fluxo_caixa/${cnpj}`),
+        axios.get(`${BACKEND_URL}/capex/${cnpj}`),
+      ]);
+
       const anosDesejados = [2021, 2022, 2023, 2024];
+
+      const fluxoData = fluxoResponse.data;
+      const capexData = capexResponse.data;
+
       const formatado: FluxoCaixaAno[] = anosDesejados
         .map((ano) => {
-          const item = response.data.find((d: any) => d.ano === ano);
-          return item
-            ? {
-                ano,
-                fco: item.fco || "N/D",
-                fci: item.fci || "N/D",
-                fcf: item.fcf || "N/D",
-                fct: item.fct || "N/D",
-                fcl: item.fcl || "N/D",
-                fci_ll: item.fci_ll || "N/D",
-                capex: item.capex || "N/D",
-                capex_ll: item.capex_ll || "N/D",
-                capex_fco: item.capex_fco || "N/D",
-              }
-            : null;
+          const fluxo = fluxoData.find((d: any) => d.ano === ano) || {};
+          const capex = capexData.find((d: any) => d.ano === ano) || {};
+
+          return {
+            ano,
+            fco: fluxo.fco || "N/D",
+            fci: fluxo.fci || "N/D",
+            fcf: fluxo.fcf || "N/D",
+            fct: fluxo.fct || "N/D",
+            fcl: fluxo.fcl || "N/D",
+            fci_ll: fluxo.fci_ll || "N/D",
+            capex: capex.capex || fluxo.capex || "N/D",
+            capex_ll: fluxo.capex_ll || "N/D",
+            capex_fco: fluxo.capex_fco || "N/D",
+          };
         })
-        .filter((item): item is FluxoCaixaAno => item !== null);
+        .filter((item): item is FluxoCaixaAno => !!item);
 
       setData(formatado);
     } catch (err: any) {
-      const errorMessage = err.response?.status === 404
-        ? "CNPJ não encontrado na base de dados"
-        : "Erro ao carregar dados do fluxo de caixa";
+      const errorMessage =
+        err.response?.status === 404
+          ? "CNPJ não encontrado na base de dados"
+          : "Erro ao carregar dados do fluxo de caixa";
       setError(errorMessage);
       console.error("Erro:", err);
     } finally {
@@ -87,13 +95,31 @@ const Tabela_FluxoCaixa: React.FC<Props> = ({ cnpj }) => {
 
   const anos = data.map((item) => item.ano).sort();
 
-  if (loading) return <p className={`text-sm ${isDarkMode ? "text-gray-300" : "text-gray-500"}`}>Carregando...</p>;
+  if (loading)
+    return (
+      <p className={`text-sm ${isDarkMode ? "text-gray-300" : "text-gray-500"}`}>
+        Carregando...
+      </p>
+    );
   if (error) return <p className="text-red-600">{error}</p>;
-  if (data.length === 0) return <p className={`text-sm ${isDarkMode ? "text-gray-300" : "text-gray-500"}`}>Nenhum dado disponível para o CNPJ fornecido.</p>;
+  if (data.length === 0)
+    return (
+      <p className={`text-sm ${isDarkMode ? "text-gray-300" : "text-gray-500"}`}>
+        Nenhum dado disponível para o CNPJ fornecido.
+      </p>
+    );
 
   return (
-    <div className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${isDarkMode ? "bg-[#27413c7f] border border-gray-300 text-white" : "bg-white border-gray-300 text-black"}`}>
-      <h3 className={`text-lg font-semibold mb-6 ${isDarkMode ? "text-white" : "text-black"}`}>Fluxo de Caixa</h3>
+    <div
+      className={`rounded-lg shadow-md p-6 w-full max-w-6xl ${
+        isDarkMode
+          ? "bg-[#27413c7f] border border-gray-300 text-white"
+          : "bg-white border-gray-300 text-black"
+      }`}
+    >
+      <h3 className={`text-lg font-semibold mb-6 ${isDarkMode ? "text-white" : "text-black"}`}>
+        Fluxo de Caixa
+      </h3>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1000px] text-center text-sm">
           <thead className={`${isDarkMode ? "" : "bg-gray-100"}`}>
