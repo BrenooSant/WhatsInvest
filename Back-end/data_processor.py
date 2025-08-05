@@ -1,8 +1,9 @@
 # data_processor.py
+from encodings.uu_codec import uu_decode
 from fastapi import logger
 import pandas as pd
-from typing import Optional, List
-from models import FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData
+from typing import Optional
+from models import FinancialData, DREDetalhado, FluxoCaixaData, PassivoData
 from utils import format_currency
 from utils import buscar_valor
 
@@ -193,24 +194,6 @@ def extrair_dre_detalhado(cnpj: str, year: int, dre_df: pd.DataFrame) -> Optiona
         margem_liquida=margem_liquida
     )
 
-def process_capital_structure_data(bpa_df: pd.DataFrame, bpp_df: pd.DataFrame, ano: int) -> Optional[CapitalStructureData]:
-    def buscar_valor(df: pd.DataFrame, termos: list[str]) -> Optional[float]:
-        for termo in termos:
-            linha = df[df['descricao_conta'].str.lower().str.contains(termo.lower(), na=False)]
-            if not linha.empty:
-                return linha.iloc[0]['valor']
-        return None
-
-    disponibilidades = buscar_valor(bpa_df, ["caixa", "disponibilidades"]) or 0.0
-    divida_bruta = buscar_valor(bpp_df, ["Empréstimos e Financiamentos", "empréstimos", "financiamentos"]) or 0.0
-    divida_liquida = divida_bruta - disponibilidades
-
-    return CapitalStructureData(
-        ano=ano,
-        disponibilidades=format_currency(disponibilidades),
-        divida_bruta=format_currency(divida_bruta),
-        divida_liquida=format_currency(divida_liquida),
-    )
 
 
 
@@ -415,3 +398,21 @@ def extrair_patrimonio_liquido(bpp_df: pd.DataFrame) -> float:
     if bpp_df_filtrado.empty:
         return None
     return bpp_df_filtrado['VL_CONTA'].sum()
+
+
+def extrair_patrimonio_e_divida(bpp_df: pd.DataFrame) -> dict:
+    patrimonio_df = bpp_df[
+        bpp_df['DS_CONTA'].str.contains("Patrimônio Líquido Consolidado", case=False, na=False)
+    ]
+
+    divida_df = bpp_df[
+        bpp_df['DS_CONTA'].str.contains("Empréstimos e Financiamentos", case=False, na=False)
+    ]
+
+    patrimonio = patrimonio_df['VL_CONTA'].sum() if not patrimonio_df.empty else None
+    divida = divida_df['VL_CONTA'].sum() if not divida_df.empty else None
+
+    return {
+        "patrimonio_liquido": patrimonio,
+        "divida_bruta": divida
+    }

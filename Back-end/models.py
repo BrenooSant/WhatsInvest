@@ -28,12 +28,12 @@ class FinancialData(BaseModel):
     ROIC: float
     Ativos_Totais: str  
 
+
 class CapitalStructureData(BaseModel):
     ano: int
-    disponibilidades: str
-    divida_bruta: str
-    divida_liquida: str
-
+    patrimonio_liquido: List[dict]
+    divida_bruta: List[dict]
+    
 class FluxoCaixaData(BaseModel):
     ano: int
     fco: str
