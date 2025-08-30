@@ -8,6 +8,7 @@ import Resumo_Exec from "./Res_Exec";
 import Rentabilidade from "./Rentab";
 import Tabela_Resultados from "./Tabela_Resultados";
 import Tabela_Metricas from "./Tabela_Metricas"
+import Tabela_Endividamento from "./Tabela_Endividamento";
 import Tabela_FluxoCaixa from "./Tabela__indicadores";
 import Tabela_BalancoPatrimonial from "./Tabela_BalancoPatrimonial";
 
@@ -380,6 +381,10 @@ const EmpresaDetalhesPage: React.FC = () => {
       {empresa && cnpj && (
       <Tabela_Metricas ticker={empresa.ticker} cnpj={cnpj} />
       )}
+      {empresa && cnpj && (
+      <Tabela_Endividamento cnpj={cnpj} />
+      )}
+      
       {empresa && cnpj && (
       <Tabela_FluxoCaixa cnpj={cnpj} />
       )}

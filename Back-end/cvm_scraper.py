@@ -57,27 +57,3 @@ def load_bpp_data(bpp_file: str) -> pd.DataFrame:
     df = pd.read_csv(bpp_file, sep=';', encoding='latin1')
     df['CNPJ_CIA'] = df['CNPJ_CIA'].apply(normalize_cnpj)
     return df
-
-def get_bpp_df_by_cnpj(cnpj: str, ano: int) -> pd.DataFrame:
-    pasta_ano = os.path.join(TEMP_DIR, str(ano))
-    if not os.path.exists(pasta_ano):
-        raise HTTPException(status_code=404, detail=f"Dados não encontrados para o ano {ano}")
-
-    # Procura o arquivo correto do BPP
-    bpp_file = None
-    for file_name in os.listdir(pasta_ano):
-        if 'bpp_con' in file_name.lower() and file_name.endswith('.csv'):
-            bpp_file = os.path.join(pasta_ano, file_name)
-            break
-
-    if not bpp_file:
-        raise HTTPException(status_code=404, detail=f"Arquivo BPP não encontrado para {ano}")
-
-    bpp_df = load_bpp_data(bpp_file)
-    bpp_df_filtrado = bpp_df[bpp_df['CNPJ_CIA'] == normalize_cnpj(cnpj)]
-
-    if bpp_df_filtrado.empty:
-        raise HTTPException(status_code=404, detail=f"CNPJ {cnpj} não encontrado no arquivo BPP {ano}")
-
-    return bpp_df_filtrado
-

@@ -1,23 +1,24 @@
 # main.py
-import uuid
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List
 from config import TICKER_TO_CNPJ, CVM_URLS, TEMP_DIR
-from cvm_scraper import download_and_extract, find_csv_files, get_bpp_df_by_cnpj, load_bpp_data, load_csv_data
+from cvm_scraper import download_and_extract, find_csv_files, load_bpp_data, load_csv_data
 from data_processor import (
+    buscar_passivo,
     extrair_capex,
-    extrair_patrimonio_e_divida,
+    extrair_passivos_personalizados,
     process_company_data,
     extrair_dre_detalhado,
+    process_capital_structure_data,
     process_fluxo_caixa_data,
     extrair_ativos_personalizados,
     calcular_metricas,
     process_passivo_data,
     extrair_patrimonio_liquido
 )
-from models import CAPEXData, FinancialData, DREDetalhado, FluxoCaixaData, PassivoData, PatrimonioLiquidoData
-from utils import normalize_cnpj, setup_temp_dir, cleanup_temp_dir, raise_not_found
+from models import CAPEXData, FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData, PatrimonioLiquidoData
+from utils import format_currency, normalize_cnpj, setup_temp_dir, cleanup_temp_dir, raise_not_found
 import pandas as pd
 import os
 import re
@@ -202,6 +203,36 @@ async def get_ativos_personalizados(cnpj: str):
         raise_not_found("Dados de ativos personalizados não encontrados")
 
     return sorted(resultados, key=lambda x: x['ano'])
+
+@app.get("/estrutura_capital/{cnpj}", response_model=List[CapitalStructureData])
+async def get_capital_structure(cnpj: str):
+    normalized_cnpj = normalize_cnpj(cnpj)
+    if normalized_cnpj not in [normalize_cnpj(c) for c in TICKER_TO_CNPJ.values()]:
+        raise_not_found("CNPJ não encontrado na base")
+
+    setup_temp_dir(TEMP_DIR)
+    estrutura = []
+
+    for ano in [2024, 2023, 2022, 2021]:
+        arquivos = download_and_extract(normalized_cnpj, ano)
+        bpa_df, bpp_df = None, None
+
+        for arq in arquivos:
+            if "BPA" in arq:
+                bpa_df = load_csv_data(arq)
+            elif "BPP" in arq:
+                bpp_df = load_csv_data(arq)
+
+        if bpa_df is not None and bpp_df is not None:
+            bpa_df = bpa_df[bpa_df['dt_fim_exerc'] == f"31/12/{ano}"]
+            bpp_df = bpp_df[bpp_df['dt_fim_exerc'] == f"31/12/{ano}"]
+
+            dados = process_capital_structure_data(bpa_df, bpp_df, ano)
+            if dados:
+                estrutura.append(dados)
+
+    return estrutura
+
 
 @app.get("/metricas/{cnpj}")
 async def get_metricas_financeiras(cnpj: str):
@@ -474,51 +505,3 @@ async def get_patrimonio_liquido(cnpj: str):
         raise_not_found("Dados de patrimônio líquido não encontrados")
 
     return sorted(resultados, key=lambda x: x["ano"])
-
-
-@app.get("/patrimonio_divida/{cnpj}/{ano}")
-async def get_patrimonio_e_divida_endpoint(cnpj: str, ano: int):
-    normalized_cnpj = normalize_cnpj(cnpj)
-    if normalized_cnpj not in [normalize_cnpj(c) for c in TICKER_TO_CNPJ.values()]:
-        logger.error(f"CNPJ {normalized_cnpj} não encontrado na base")
-        raise_not_found("CNPJ não encontrado na base")
-
-    setup_temp_dir(TEMP_DIR)
-
-    try:
-        url_ano = next((url for url, _ in CVM_URLS if str(ano) in url), None)
-        if not url_ano:
-            raise_not_found(f"URL da CVM não encontrada para o ano {ano}")
-
-        extracted_files = download_and_extract(url_ano, TEMP_DIR)
-        bpp_path = next(
-            (os.path.join(TEMP_DIR, f) for f in extracted_files if "bpp_con" in f.lower() and str(ano) in f),
-            None
-        )
-
-        if not bpp_path:
-            raise_not_found(f"Arquivo BPP não encontrado para o ano {ano}")
-
-        bpp_df = load_bpp_data(bpp_path)
-        bpp_df['DT_FIM_EXERC'] = pd.to_datetime(bpp_df['DT_FIM_EXERC'], errors='coerce')
-        bpp_df = bpp_df[
-            (bpp_df['CNPJ_CIA'] == normalized_cnpj) &
-            (bpp_df['DT_FIM_EXERC'].dt.year == ano)
-        ]
-
-        if bpp_df.empty:
-            raise_not_found(f"BPP não encontrado para CNPJ {cnpj} no ano {ano}")
-
-        valores = extrair_patrimonio_e_divida(bpp_df)
-        return {
-            "ano": ano,
-            "cnpj": normalized_cnpj,
-            **valores
-        }
-
-    except Exception as e:
-        logger.error(f"Erro ao processar ano {ano}: {str(e)}")
-        raise
-
-    finally:
-        cleanup_temp_dir(TEMP_DIR)
