@@ -33,6 +33,10 @@ class CapitalStructureData(BaseModel):
     disponibilidades: str
     divida_bruta: str
     divida_liquida: str
+    patrimonio_liquido: str
+    exigivel_curto_prazo: str
+    div_bruta_pl: str
+    div_liq_ebitda: str
 
 class FluxoCaixaData(BaseModel):
     ano: int

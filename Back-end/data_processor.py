@@ -193,23 +193,39 @@ def extrair_dre_detalhado(cnpj: str, year: int, dre_df: pd.DataFrame) -> Optiona
         margem_liquida=margem_liquida
     )
 
-def process_capital_structure_data(bpa_df: pd.DataFrame, bpp_df: pd.DataFrame, ano: int) -> Optional[CapitalStructureData]:
+def process_capital_structure_data(bpa_df: pd.DataFrame, bpp_df: pd.DataFrame, ano: int, dre_df: pd.DataFrame = None) -> Optional[CapitalStructureData]:
     def buscar_valor(df: pd.DataFrame, termos: list[str]) -> Optional[float]:
         for termo in termos:
-            linha = df[df['descricao_conta'].str.lower().str.contains(termo.lower(), na=False)]
+            linha = df[df['DS_CONTA'].str.lower().str.contains(termo.lower(), na=False)]
             if not linha.empty:
-                return linha.iloc[0]['valor']
+                return linha.iloc[0]['VL_CONTA']
         return None
 
-    disponibilidades = buscar_valor(bpa_df, ["caixa", "disponibilidades"]) or 0.0
-    divida_bruta = buscar_valor(bpp_df, ["Empréstimos e Financiamentos", "empréstimos", "financiamentos"]) or 0.0
+    # Buscar valores
+    disponibilidades = buscar_valor(bpa_df, ["caixa", "disponibilidades", "caixa e equivalentes"]) or 0.0
+    divida_bruta = buscar_valor(bpp_df, ["empréstimos e financiamentos", "empréstimos", "financiamentos"]) or 0.0
     divida_liquida = divida_bruta - disponibilidades
+    patrimonio_liquido = buscar_valor(bpp_df, ["patrimônio líquido", "patrimonio liquido"]) or 0.0
+    exigivel_curto_prazo = buscar_valor(bpp_df, ["passivo circulante", "exigível a curto prazo"]) or 0.0
+
+    # Calcular indicadores
+    div_bruta_pl = f"{(divida_bruta / patrimonio_liquido):.2f}" if patrimonio_liquido != 0 else "N/D"
+
+    # Buscar EBITDA (se dre_df for fornecido)
+    ebitda = 0.0
+    if dre_df is not None:
+        ebitda = buscar_valor(dre_df, ["ebitda", "lucro antes do resultado financeiro e tributos"]) or 0.0
+    div_liq_ebitda = f"{(divida_liquida / ebitda):.2f}" if ebitda != 0 else "N/D"
 
     return CapitalStructureData(
         ano=ano,
         disponibilidades=format_currency(disponibilidades),
         divida_bruta=format_currency(divida_bruta),
         divida_liquida=format_currency(divida_liquida),
+        patrimonio_liquido=format_currency(patrimonio_liquido),
+        exigivel_curto_prazo=format_currency(exigivel_curto_prazo),
+        div_bruta_pl=div_bruta_pl,
+        div_liq_ebitda=div_liq_ebitda,
     )
 
 

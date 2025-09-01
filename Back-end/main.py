@@ -213,25 +213,45 @@ async def get_capital_structure(cnpj: str):
     setup_temp_dir(TEMP_DIR)
     estrutura = []
 
-    for ano in [2024, 2023, 2022, 2021]:
-        arquivos = download_and_extract(normalized_cnpj, ano)
-        bpa_df, bpp_df = None, None
+    for url, _ in CVM_URLS:
+        match = re.search(r'(\d{4})', url)
+        if not match:
+            continue
+        ano = int(match.group(1))
+        if ano < 2021:
+            continue
 
-        for arq in arquivos:
-            if "BPA" in arq:
-                bpa_df = load_csv_data(arq)
-            elif "BPP" in arq:
-                bpp_df = load_csv_data(arq)
+        try:
+            download_and_extract(url, TEMP_DIR)
+            dre_file, bpa_file, bpp_file = find_csv_files(TEMP_DIR, str(ano))
+            if not dre_file or not bpa_file or not bpp_file:
+                continue
 
-        if bpa_df is not None and bpp_df is not None:
-            bpa_df = bpa_df[bpa_df['dt_fim_exerc'] == f"31/12/{ano}"]
-            bpp_df = bpp_df[bpp_df['dt_fim_exerc'] == f"31/12/{ano}"]
+            dre_df, bpa_df, bpp_df = load_csv_data(dre_file, bpa_file, bpp_file)
+            if bpa_df is None or bpp_df is None or dre_df is None:
+                continue
 
-            dados = process_capital_structure_data(bpa_df, bpp_df, ano)
+            # Normalizar datas
+            bpa_df['DT_FIM_EXERC'] = pd.to_datetime(bpa_df['DT_FIM_EXERC'], errors="coerce")
+            bpp_df['DT_FIM_EXERC'] = pd.to_datetime(bpp_df['DT_FIM_EXERC'], errors="coerce")
+            dre_df['DT_FIM_EXERC'] = pd.to_datetime(dre_df['DT_FIM_EXERC'], errors="coerce")
+
+            bpa_year = bpa_df[bpa_df['DT_FIM_EXERC'].dt.year == ano]
+            bpp_year = bpp_df[bpp_df['DT_FIM_EXERC'].dt.year == ano]
+            dre_year = dre_df[dre_df['DT_FIM_EXERC'].dt.year == ano]
+
+            dados = process_capital_structure_data(bpa_year, bpp_year, ano, dre_year)
             if dados:
                 estrutura.append(dados)
 
-    return estrutura
+        finally:
+            cleanup_temp_dir(TEMP_DIR)
+
+    if not estrutura:
+        raise_not_found("Estrutura de capital não encontrada")
+
+    return sorted(estrutura, key=lambda x: x.ano)
+
 
 
 @app.get("/metricas/{cnpj}")

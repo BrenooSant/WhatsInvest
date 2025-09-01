@@ -36,28 +36,15 @@ const Tabela_Endividamento: React.FC<Props> = ({ cnpj }) => {
       anosDesejados.forEach((ano) => {
         const item = rawData.find((d: any) => d.ano === ano);
         if (item) {
-          // Remove "R$", pontos e espaços para converter em número corretamente
-          const parseCurrency = (value: string) =>
-            parseFloat(value.replace(/[^\d,-]+/g, "").replace(",", ".") || "0");
-
-          const pl = parseCurrency(item.patrimonio_liquido);
-          const caixa = parseCurrency(item.disponibilidades);
-          const dividaBruta = parseCurrency(item.divida_bruta);
-          const ebitda = 1; // EBITDA não está neste endpoint, pode ajustar se tiver outro endpoint
-          const ef = item.exigivel_financeiro;
-          const ecp = item.exigivel_curto_prazo;
-
-          const dividaLiquida = dividaBruta - caixa;
-
           formatado.push({
-            ano,
+            ano: item.ano,
             patrimonio_liquido: item.patrimonio_liquido,
             disponibilidades: item.disponibilidades,
             divida_bruta: item.divida_bruta,
-            divida_liquida: `R$ ${dividaLiquida.toLocaleString("pt-BR")}`,
-            div_bruta_pl: pl ? (dividaBruta / pl).toFixed(2) : "N/D",
-            div_liq_ebitda: "N/D", // Sem dado de EBITDA aqui
-            exigivel_curto_prazo: ecp,
+            divida_liquida: item.divida_liquida,
+            div_bruta_pl: item.div_bruta_pl,
+            div_liq_ebitda: item.div_liq_ebitda,
+            exigivel_curto_prazo: item.exigivel_curto_prazo,
           });
         }
       });
