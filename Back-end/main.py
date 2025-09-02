@@ -114,38 +114,55 @@ async def get_dre_detalhado(cnpj: str):
 # ---------------------------- ATIVOS PERSONALIZADOS ----------------------------
 @app.get("/ativos_personalizados/{cnpj}", response_model=List[Dict[str, str]])
 async def get_ativos_personalizados(cnpj: str):
-    normalized_cnpj = normalize_cnpj(cnpj)
-    ativos_anos = []
+    try:
+        normalized_cnpj = normalize_cnpj(cnpj)
+        ativos_anos = []
 
-    for _, year in CVM_URLS:
-        if year < 2021:
-            continue
+        for _, year in CVM_URLS:
+            if year < 2021:
+                continue
 
-        # Encontrar arquivos Parquet
-        _, bpa_file, _, _ = find_parquet_files(str(year))
-        if not bpa_file:
-            continue
+            # Encontrar arquivos Parquet
+            _, bpa_file, _, _ = find_parquet_files(str(year))
+            if not bpa_file:
+                logger.warning(f"Arquivo BPA não encontrado para o ano {year}")
+                continue
 
-        bpa_df = pd.read_parquet(bpa_file)
+            bpa_df = pd.read_parquet(bpa_file)
 
-        # Filtra dados da empresa no ano específico
-        bpa_year = bpa_df[
-            (bpa_df['CNPJ_CIA'] == normalized_cnpj) &
-            (pd.to_datetime(bpa_df['DT_FIM_EXERC']).dt.year == year)
-        ]
+            # Normalizar colunas críticas
+            bpa_df.loc[:, "CNPJ_CIA"] = (
+                bpa_df["CNPJ_CIA"].astype(str).str.zfill(14)
+            )
+            bpa_df.loc[:, "DT_FIM_EXERC"] = pd.to_datetime(
+                bpa_df["DT_FIM_EXERC"], errors="coerce"
+            )
 
-        if bpa_year.empty:
-            continue
+            # Filtrar dados da empresa no ano específico
+            bpa_year = bpa_df[
+                (bpa_df["CNPJ_CIA"] == normalized_cnpj)
+                & (bpa_df["DT_FIM_EXERC"].dt.year == year)
+            ]
 
-        # Extrai ativos personalizados
-        valor_ativo = extrair_ativos_personalizados(normalized_cnpj, year, bpa_year)
-        ativos_anos.append(valor_ativo)
+            if bpa_year.empty:
+                logger.info(
+                    f"Nenhum dado encontrado para CNPJ {normalized_cnpj} no ano {year}"
+                )
+                continue
 
-    if not ativos_anos:
-        raise_not_found("Ativos personalizados não encontrados")
+            # Extrair ativos personalizados (usando lista de DF igual ao CSV)
+            valor_ativo = extrair_ativos_personalizados(normalized_cnpj, year, bpa_year)
+            ativos_anos.append(valor_ativo)
 
-    # Retorna lista de dicionários, cada um com os ativos de um ano
-    return ativos_anos
+        if not ativos_anos:
+            raise_not_found("Ativos personalizados não encontrados")
+
+        return sorted(ativos_anos, key=lambda x: x["ano"])
+    except Exception as e:
+        logger.error(
+            f"Erro ao processar ativos personalizados para CNPJ {cnpj}: {str(e)}"
+        )
+        raise HTTPException(status_code=500, detail=f"Erro interno: {str(e)}")
 # ---------------------------- ESTRUTURA DE CAPITAL ----------------------------
 @app.get("/estrutura_capital/{cnpj}", response_model=List[CapitalStructureData])
 async def get_capital_structure(cnpj: str):

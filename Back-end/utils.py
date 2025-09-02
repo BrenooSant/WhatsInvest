@@ -36,7 +36,7 @@ def buscar_valor(df: Optional[pd.DataFrame], termos: List[str], ano: int) -> flo
     pattern = '|'.join(termos)
     mask = df['DS_CONTA'].str.lower().str.contains(pattern, na=False, regex=True)
     if 'DT_FIM_EXERC' in df.columns:
-        df['DT_FIM_EXERC'] = pd.to_datetime(df['DT_FIM_EXERC'], errors='coerce')
+        df.loc[:, 'DT_FIM_EXERC'] = pd.to_datetime(df['DT_FIM_EXERC'], errors='coerce')
         linhas = df[mask & (df['DT_FIM_EXERC'].dt.year == ano)]
     else:
         linhas = df[mask]

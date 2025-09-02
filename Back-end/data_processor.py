@@ -1,7 +1,7 @@
 # data_processor.py
 from fastapi import logger
 import pandas as pd
-from typing import Optional, List
+from typing import Dict, Optional, List
 from models import FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData
 from utils import buscar_valor, format_currency
 
@@ -35,7 +35,7 @@ def calcular_metricas(cnpj: str, ano: int, dre_df: pd.DataFrame, bpa_df: pd.Data
 
 
 
-def extrair_ativos_personalizados(cnpj: str, ano: int, bpa_df) -> dict:
+def extrair_ativos_personalizados(cnpj: str, ano: int, bpa_df: pd.DataFrame) -> dict:
     contas_desejadas = [
         "Ativo Total",
         "Ativo Circulante",
@@ -49,13 +49,15 @@ def extrair_ativos_personalizados(cnpj: str, ano: int, bpa_df) -> dict:
         "Depósitos Judiciais e Empréstimo Compulsórios",
     ]
 
-    resultado = {"ano": ano}
+    resultado = {"ano": str(ano)}  # <-- converter para string
     for conta in contas_desejadas:
-        # Corrigido: passar DataFrame diretamente
-        valor = buscar_valor(bpa_df, conta, ano)
+        valor = buscar_valor(bpa_df, [conta], ano)
         resultado[conta] = format_currency(valor)
 
     return resultado
+
+
+
 
 def extrair_passivos_personalizados(cnpj: str, ano: int, bpp_df) -> dict:
     contas_desejadas = [
