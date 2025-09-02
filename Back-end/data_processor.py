@@ -3,8 +3,7 @@ from fastapi import logger
 import pandas as pd
 from typing import Optional, List
 from models import FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData
-from utils import format_currency
-from utils import buscar_valor
+from utils import buscar_valor, format_currency
 
 def calcular_metricas(cnpj: str, ano: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[dict]:
     ebitda = buscar_valor(dre_df, ["EBITDA"], ano)
@@ -35,7 +34,6 @@ def calcular_metricas(cnpj: str, ano: int, dre_df: pd.DataFrame, bpa_df: pd.Data
 
 
 
-from utils import buscar_valor, format_currency
 
 def extrair_ativos_personalizados(cnpj: str, ano: int, bpa_df) -> dict:
     contas_desejadas = [
@@ -53,12 +51,11 @@ def extrair_ativos_personalizados(cnpj: str, ano: int, bpa_df) -> dict:
 
     resultado = {"ano": ano}
     for conta in contas_desejadas:
-        valor = buscar_valor([bpa_df], conta, ano)
+        # Corrigido: passar DataFrame diretamente
+        valor = buscar_valor(bpa_df, conta, ano)
         resultado[conta] = format_currency(valor)
 
     return resultado
-
-
 
 def extrair_passivos_personalizados(cnpj: str, ano: int, bpp_df) -> dict:
     contas_desejadas = [
@@ -343,7 +340,7 @@ def extrair_capex(ano: int, dfc_df: pd.DataFrame, cnpj: str) -> Optional[dict]:
     return None
 
 
-def process_fluxo_caixa_data(cnpj: str, year: int, dfc_df: pd.DataFrame) -> Optional[FluxoCaixaData]:
+def process_fluxo_caixa_data(dfc_df: pd.DataFrame, cnpj: str, year: int) -> Optional[FluxoCaixaData]:
     try:
         dfc_filtrado = dfc_df[dfc_df['CNPJ_CIA'] == cnpj]
         if dfc_filtrado.empty:
@@ -401,10 +398,12 @@ def process_fluxo_caixa_data(cnpj: str, year: int, dfc_df: pd.DataFrame) -> Opti
         return None            
                          
 
+# data_processor.py
 def process_passivo_data(bpp_df: pd.DataFrame, ano: int) -> Optional[PassivoData]:
     def get_val(termos: list[str]) -> Optional[float]:
         for termo in termos:
-            valor = buscar_valor([bpp_df], termo, ano)
+            # Passando o DataFrame direto, sem colocar em lista
+            valor = buscar_valor(bpp_df, termo, ano)
             if valor != 0.0:
                 return valor
         return None
@@ -422,7 +421,7 @@ def process_passivo_data(bpp_df: pd.DataFrame, ano: int) -> Optional[PassivoData
         passivo_circulante=format_currency(circulante or 0.0),
         passivo_nao_circulante=format_currency(nao_circulante or 0.0),
         passivo_total=format_currency(total or 0.0),
-    )          
+    )
 
 def extrair_patrimonio_liquido(bpp_df: pd.DataFrame) -> float:
     bpp_df_filtrado = bpp_df[

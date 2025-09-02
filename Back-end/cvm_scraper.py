@@ -1,59 +1,52 @@
-# cvm_scraper.py
-import requests
-import zipfile
-import io
 import os
+import pyarrow.parquet as pq
 import pandas as pd
-from fastapi import HTTPException
 from config import TEMP_DIR
-from utils import normalize_cnpj
 
-def download_and_extract(url: str, extract_to: str):
-    print(f"Baixando arquivo de {url}")
-    try:
-        response = requests.get(url, timeout=15)
-        response.raise_for_status()
-        with zipfile.ZipFile(io.BytesIO(response.content)) as z:
-            z.extractall(extract_to)
-        print(f"Arquivos extraídos em {extract_to}")
-        return os.listdir(extract_to)
-    except Exception as e:
-        print(f"Erro ao baixar/extrair {url}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Erro ao baixar arquivos: {str(e)}")
-
-def find_csv_files(extract_to: str, year: str):
-    dre_file = None
-    bpa_file = None
-    dfc_file = None
-    for file_name in os.listdir(extract_to):
-        file_lower = file_name.lower()
-        if 'dre_con' in file_lower and year in file_lower and file_lower.endswith('.csv'):
-            dre_file = os.path.join(extract_to, file_name)
-        if 'bpa_con' in file_lower and year in file_lower and file_lower.endswith('.csv'):
-            bpa_file = os.path.join(extract_to, file_name)
-        if 'dfc_mi_con' in file_lower and year in file_lower and file_lower.endswith('.csv'):  # ✅ corrigido
-            dfc_file = os.path.join(extract_to, file_name)
-    print(f"Arquivos encontrados: DRE={dre_file}, BPA={bpa_file}, DFC={dfc_file}")
-    return dre_file, bpa_file, dfc_file
-
-
-def load_csv_data(dre_file: str, bpa_file: str, dfc_file: str = None):
+def load_csv_data(dre_file: str, bpa_file: str, dfc_file: str = None, bpp_file: str = None):
+    """
+    Carrega dados de arquivos Parquet (DRE, BPA, DFC, BPP).
+    Retorna DataFrames correspondentes ou None se os arquivos não existirem.
+    """
     dfs = {}
-    if dre_file:
-        dfs['dre'] = pd.read_csv(dre_file, sep=';', encoding='latin1')
-        dfs['dre']['CNPJ_CIA'] = dfs['dre']['CNPJ_CIA'].apply(normalize_cnpj)
-    if bpa_file:
-        dfs['bpa'] = pd.read_csv(bpa_file, sep=';', encoding='latin1')
-        dfs['bpa']['CNPJ_CIA'] = dfs['bpa']['CNPJ_CIA'].apply(normalize_cnpj)
-    if dfc_file:
-        try:
-            dfs['dfc'] = pd.read_csv(dfc_file, sep=';', encoding='latin1')
-        except Exception:
-            dfs['dfc'] = pd.read_csv(dfc_file, sep=',', encoding='utf-8')
-        dfs['dfc']['CNPJ_CIA'] = dfs['dfc']['CNPJ_CIA'].apply(normalize_cnpj)
-    return dfs.get('dre'), dfs.get('bpa'), dfs.get('dfc')
+    def read_parquet(file_path):
+        if file_path and os.path.exists(file_path):
+            try:
+                table = pq.read_table(file_path, columns=['CNPJ_CIA', 'DT_FIM_EXERC', 'DS_CONTA', 'VL_CONTA', 'ORDEM_EXERC'])
+                return table.to_pandas()
+            except Exception as e:
+                print(f"Erro ao ler arquivo Parquet {file_path}: {str(e)}")
+                return None
+        return None
+
+    dfs['dre'] = read_parquet(dre_file)
+    dfs['bpa'] = read_parquet(bpa_file)
+    dfs['dfc'] = read_parquet(dfc_file)
+    dfs['bpp'] = read_parquet(bpp_file)
+    print(f"Arquivos carregados: DRE={dre_file}, BPA={bpa_file}, DFC={dfc_file}, BPP={bpp_file}")
+    return dfs.get('dre'), dfs.get('bpa'), dfs.get('dfc'), dfs.get('bpp')
 
 def load_bpp_data(bpp_file: str) -> pd.DataFrame:
-    df = pd.read_csv(bpp_file, sep=';', encoding='latin1')
-    df['CNPJ_CIA'] = df['CNPJ_CIA'].apply(normalize_cnpj)
-    return df
+    """
+    Carrega dados do BPP a partir de um arquivo Parquet.
+    Retorna um DataFrame vazio se o arquivo não existir.
+    """
+    if bpp_file and os.path.exists(bpp_file):
+        try:
+            return pq.read_table(bpp_file, columns=['CNPJ_CIA', 'DT_FIM_EXERC', 'DS_CONTA', 'VL_CONTA']).to_pandas()
+        except Exception as e:
+            print(f"Erro ao ler arquivo Parquet {bpp_file}: {str(e)}")
+    return pd.DataFrame()
+
+def find_parquet_files(year: str):
+    """
+    Localiza arquivos Parquet no diretório data_cvm_parquet para um dado ano.
+    Retorna caminhos dos arquivos ou None se não existirem.
+    """
+    parquet_dir = "data_cvm_parquet"
+    dre_file = os.path.join(parquet_dir, f"dre_{year}.parquet") if os.path.exists(os.path.join(parquet_dir, f"dre_{year}.parquet")) else None
+    bpa_file = os.path.join(parquet_dir, f"bpa_{year}.parquet") if os.path.exists(os.path.join(parquet_dir, f"bpa_{year}.parquet")) else None
+    dfc_file = os.path.join(parquet_dir, f"dfc_{year}.parquet") if os.path.exists(os.path.join(parquet_dir, f"dfc_{year}.parquet")) else None
+    bpp_file = os.path.join(parquet_dir, f"bpp_{year}.parquet") if os.path.exists(os.path.join(parquet_dir, f"bpp_{year}.parquet")) else None
+    print(f"Arquivos Parquet encontrados para {year}: DRE={dre_file}, BPA={bpa_file}, DFC={dfc_file}, BPP={bpp_file}")
+    return dre_file, bpa_file, dfc_file, bpp_file

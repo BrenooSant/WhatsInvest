@@ -26,7 +26,6 @@ class FinancialData(BaseModel):
     NOPAT: str
     ROA: float
     ROIC: float
-    Ativos_Totais: str  
 
 class CapitalStructureData(BaseModel):
     ano: int
