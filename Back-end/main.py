@@ -4,9 +4,7 @@ from typing import Dict, List
 from config import TICKER_TO_CNPJ, CVM_URLS, TEMP_DIR
 from cvm_scraper import find_parquet_files, load_bpp_data 
 from data_processor import (
-    buscar_passivo,
     extrair_capex,
-    extrair_passivos_personalizados,
     process_company_data,
     extrair_dre_detalhado,
     process_capital_structure_data,
@@ -111,58 +109,6 @@ async def get_dre_detalhado(cnpj: str):
         raise_not_found("Dados DRE detalhados não encontrados")
     return sorted(dre_list, key=lambda x: x.ano)
 
-# ---------------------------- ATIVOS PERSONALIZADOS ----------------------------
-@app.get("/ativos_personalizados/{cnpj}", response_model=List[Dict[str, str]])
-async def get_ativos_personalizados(cnpj: str):
-    try:
-        normalized_cnpj = normalize_cnpj(cnpj)
-        ativos_anos = []
-
-        for _, year in CVM_URLS:
-            if year < 2021:
-                continue
-
-            # Encontrar arquivos Parquet
-            _, bpa_file, _, _ = find_parquet_files(str(year))
-            if not bpa_file:
-                logger.warning(f"Arquivo BPA não encontrado para o ano {year}")
-                continue
-
-            bpa_df = pd.read_parquet(bpa_file)
-
-            # Normalizar colunas críticas
-            bpa_df.loc[:, "CNPJ_CIA"] = (
-                bpa_df["CNPJ_CIA"].astype(str).str.zfill(14)
-            )
-            bpa_df.loc[:, "DT_FIM_EXERC"] = pd.to_datetime(
-                bpa_df["DT_FIM_EXERC"], errors="coerce"
-            )
-
-            # Filtrar dados da empresa no ano específico
-            bpa_year = bpa_df[
-                (bpa_df["CNPJ_CIA"] == normalized_cnpj)
-                & (bpa_df["DT_FIM_EXERC"].dt.year == year)
-            ]
-
-            if bpa_year.empty:
-                logger.info(
-                    f"Nenhum dado encontrado para CNPJ {normalized_cnpj} no ano {year}"
-                )
-                continue
-
-            # Extrair ativos personalizados (usando lista de DF igual ao CSV)
-            valor_ativo = extrair_ativos_personalizados(normalized_cnpj, year, bpa_year)
-            ativos_anos.append(valor_ativo)
-
-        if not ativos_anos:
-            raise_not_found("Ativos personalizados não encontrados")
-
-        return sorted(ativos_anos, key=lambda x: x["ano"])
-    except Exception as e:
-        logger.error(
-            f"Erro ao processar ativos personalizados para CNPJ {cnpj}: {str(e)}"
-        )
-        raise HTTPException(status_code=500, detail=f"Erro interno: {str(e)}")
 # ---------------------------- ESTRUTURA DE CAPITAL ----------------------------
 @app.get("/estrutura_capital/{cnpj}", response_model=List[CapitalStructureData])
 async def get_capital_structure(cnpj: str):
@@ -275,6 +221,54 @@ async def get_capex(cnpj: str):
     return capex_anos
 
 
+# ---------------------------- ATIVOS PERSONALIZADOS ----------------------------
+@app.get("/ativos_personalizados/{cnpj}", response_model=List[Dict[str, str]])
+async def get_ativos_personalizados(cnpj: str):
+    try:
+        normalized_cnpj = normalize_cnpj(cnpj)
+        ativos_anos = []
+
+        for _, year in CVM_URLS:
+            if year < 2021:
+                continue
+
+            # Encontrar arquivos Parquet
+            _, bpa_file, _, _ = find_parquet_files(str(year))
+            if not bpa_file:
+                logger.warning(f"Arquivo BPA não encontrado para o ano {year}")
+                continue
+
+            bpa_df = pd.read_parquet(bpa_file)
+
+            # Normalizar colunas críticas
+            bpa_df.loc[:, "CNPJ_CIA"] = bpa_df["CNPJ_CIA"].astype(str).str.zfill(14)
+            bpa_df.loc[:, "DT_FIM_EXERC"] = pd.to_datetime(bpa_df["DT_FIM_EXERC"], errors="coerce")
+            bpa_df.loc[:, "DS_CONTA"] = bpa_df["DS_CONTA"].str.strip().str.lower()  # Normalizar DS_CONTA
+
+            # Filtrar dados da empresa no ano específico
+            bpa_year = bpa_df[
+                (bpa_df["CNPJ_CIA"] == normalized_cnpj)
+                & (bpa_df["DT_FIM_EXERC"].dt.year == year)
+            ]
+
+            if bpa_year.empty:
+                logger.info(f"Nenhum dado encontrado para CNPJ {normalized_cnpj} no ano {year}")
+                continue
+
+            # Log para verificar DS_CONTA
+            logger.info(f"Valores em DS_CONTA para o ano {year}: {bpa_year['DS_CONTA'].unique().tolist()}")
+
+            # Extrair ativos personalizados
+            valor_ativo = extrair_ativos_personalizados(normalized_cnpj, year, bpa_year)
+            ativos_anos.append(valor_ativo)
+
+        if not ativos_anos:
+            raise_not_found("Ativos personalizados não encontrados")
+
+        return sorted(ativos_anos, key=lambda x: x["ano"])
+    except Exception as e:
+        logger.error(f"Erro ao processar ativos personalizados para CNPJ {cnpj}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Erro interno: {str(e)}")
 # ---------------------------- PASSIVO ----------------------------
 # main.py
 @app.get("/passivo/{cnpj}", response_model=List[PassivoData])
@@ -288,25 +282,33 @@ async def get_passivo(cnpj: str):
 
         _, _, _, bpp_file = find_parquet_files(str(year))
         if not bpp_file:
+            logger.warning(f"Arquivo BPP não encontrado para o ano {year}")
             continue
 
         bpp_df = pd.read_parquet(bpp_file)
-        bpp_year = bpp_df[
-            (bpp_df['CNPJ_CIA'] == normalized_cnpj) &
-            (pd.to_datetime(bpp_df['DT_FIM_EXERC']).dt.year == year)
+        bpp_df["DT_FIM_EXERC"] = pd.to_datetime(bpp_df["DT_FIM_EXERC"], errors="coerce")
+        bpp_df["DS_CONTA"] = bpp_df["DS_CONTA"].str.strip().str.lower()  # Normalizar DS_CONTA
+
+        # Filtra CNPJ e ano
+        bpp_year_df = bpp_df[
+            (bpp_df["CNPJ_CIA"] == normalized_cnpj)
+            & (bpp_df["DT_FIM_EXERC"].dt.year == year)
         ]
 
-        if bpp_year.empty:
-            continue  # pula anos sem dados
+        if bpp_year_df.empty:
+            logger.info(f"Nenhum dado encontrado para CNPJ {normalized_cnpj} no ano {year}")
+            continue
 
-        dados = process_passivo_data(bpp_year, year)
+        # Log para verificar DS_CONTA
+        logger.info(f"Valores em DS_CONTA para o ano {year}: {bpp_year_df['DS_CONTA'].unique().tolist()}")
+
+        dados = process_passivo_data(bpp_year_df, year)
         if dados:
             resultados.append(dados)
 
     if not resultados:
         raise_not_found("Passivo não encontrado")
 
-    # Retornar lista ordenada por ano
     return sorted(resultados, key=lambda x: x.ano)
 
 # ---------------------------- PATRIMÔNIO LÍQUIDO ----------------------------

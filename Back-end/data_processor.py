@@ -35,45 +35,6 @@ def calcular_metricas(cnpj: str, ano: int, dre_df: pd.DataFrame, bpa_df: pd.Data
 
 
 
-def extrair_ativos_personalizados(cnpj: str, ano: int, bpa_df: pd.DataFrame) -> dict:
-    contas_desejadas = [
-        "Ativo Total",
-        "Ativo Circulante",
-        "Caixa",
-        "Securitização de recebíveis",
-        "Estoques",
-        "Ativo Não Circulante",
-        "Imobilizado",
-        "Intangível",
-        "Adiantamento a fornecedores",
-        "Depósitos Judiciais e Empréstimo Compulsórios",
-    ]
-
-    resultado = {"ano": str(ano)}  # <-- converter para string
-    for conta in contas_desejadas:
-        valor = buscar_valor(bpa_df, [conta], ano)
-        resultado[conta] = format_currency(valor)
-
-    return resultado
-
-
-
-
-def extrair_passivos_personalizados(cnpj: str, ano: int, bpp_df) -> dict:
-    contas_desejadas = [
-        "Passivo Total",
-        "Passivo Circulante",
-        "Passivo Não Circulante",
-        # Adicione outras contas do BPP, se necessário, como "Patrimônio Líquido"
-    ]
-
-    resultado = {"ano": ano, "cnpj": cnpj}
-    for conta in contas_desejadas:
-        valor = buscar_valor([bpp_df], conta, ano) if bpp_df is not None else None
-        resultado[conta] = format_currency(valor) if valor is not None else "N/D"
-
-    return resultado
-
 
 def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[FinancialData]:
     try:
@@ -285,18 +246,6 @@ def process_fluxo_caixa_data(cnpj: str, year: int, dfc_df: pd.DataFrame) -> Opti
         print(f"Erro ao processar fluxo de caixa para {cnpj} no ano {year}: {str(e)}")
         return None
 
-def buscar_passivo(df: pd.DataFrame, termos: list[str]) -> float:
-    """
-    Busca o valor aproximado de uma conta no DataFrame (com contains, não match exato).
-    """
-    for termo in termos:
-        linha = df[df["DS_CONTA"].str.lower().str.contains(termo.lower(), na=False)]
-        if not linha.empty:
-            try:
-                return float(linha["VL_CONTA"].values[0])
-            except:
-                continue
-    return 0.0
 
 def extrair_capex(ano: int, dfc_df: pd.DataFrame, cnpj: str) -> Optional[dict]:
     # Validação de colunas
@@ -400,19 +349,30 @@ def process_fluxo_caixa_data(dfc_df: pd.DataFrame, cnpj: str, year: int) -> Opti
         return None            
                          
 
+
+def extrair_patrimonio_liquido(bpp_df: pd.DataFrame) -> float:
+    bpp_df_filtrado = bpp_df[
+        bpp_df['DS_CONTA'].str.contains("Patrimônio Líquido Consolidado", case=False, na=False)
+    ]
+    if bpp_df_filtrado.empty:
+        return None
+    return bpp_df_filtrado['VL_CONTA'].sum()
+
+
+
+
 # data_processor.py
 def process_passivo_data(bpp_df: pd.DataFrame, ano: int) -> Optional[PassivoData]:
     def get_val(termos: list[str]) -> Optional[float]:
         for termo in termos:
-            # Passando o DataFrame direto, sem colocar em lista
-            valor = buscar_valor(bpp_df, termo, ano)
+            valor = buscar_valor(bpp_df, [termo], ano)
             if valor != 0.0:
                 return valor
         return None
 
-    circulante = get_val(["Passivo Circulante"])
-    nao_circulante = get_val(["Passivo Não Circulante", "Passivo Nao Circulante"])
-    total = get_val(["Passivo Total", "Total do Passivo", "Total do Passivo e Patrimônio Líquido"])
+    circulante = get_val(["passivo circulante", "passivo circulante consolidado"])
+    nao_circulante = get_val(["passivo não circulante", "passivo nao circulante", "passivo não circulante consolidado"])
+    total = get_val(["passivo total", "total do passivo", "total do passivo e patrimônio líquido", "passivo total consolidado"])
 
     if circulante is None and nao_circulante is None and total is None:
         logger.warning(f"Nenhum dado de passivo encontrado para o ano {ano}")
@@ -425,10 +385,19 @@ def process_passivo_data(bpp_df: pd.DataFrame, ano: int) -> Optional[PassivoData
         passivo_total=format_currency(total or 0.0),
     )
 
-def extrair_patrimonio_liquido(bpp_df: pd.DataFrame) -> float:
-    bpp_df_filtrado = bpp_df[
-        bpp_df['DS_CONTA'].str.contains("Patrimônio Líquido Consolidado", case=False, na=False)
+def extrair_ativos_personalizados(cnpj: str, ano: int, bpa_df: pd.DataFrame) -> dict:
+    contas_desejadas = [
+        "ativo total",
+        "ativo circulante",
+        "caixa e equivalentes de caixa",  # Inclui "caixa"
+        "estoques",
+        "ativo não circulante",
+        "imobilizado",
+        "intangível",
+        "depósito judicial",  # Corrigido de "depósitos judiciais" para singular, conforme DS_CONTA
     ]
-    if bpp_df_filtrado.empty:
-        return None
-    return bpp_df_filtrado['VL_CONTA'].sum()
+    resultado = {"ano": str(ano)}
+    for conta in contas_desejadas:
+        valor = buscar_valor(bpa_df, [conta], ano)
+        resultado[conta] = format_currency(valor)
+    return resultado

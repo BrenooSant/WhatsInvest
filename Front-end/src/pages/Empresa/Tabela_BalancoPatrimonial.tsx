@@ -64,16 +64,16 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
 
       return {
         ano,
-        ativo_total: ativoItem["Ativo Total"] ?? "N/D",
+                ativo_total: ativoItem["Ativo Total"] ?? "N/D",
         ativo_circulante: ativoItem["Ativo Circulante"] ?? "N/D",
-        caixa: ativoItem["Caixa"] ?? "N/D",
-        recebiveis: ativoItem["Securitização de recebíveis"] ?? "N/D",
+        caixa: ativoItem["Caixa e Equivalentes de Caixa"] ?? "N/D",
+        recebiveis: ativoItem["Securitização de recebíveis"] ?? "N/D", // se não existir, pode deixar N/D
         estoque: ativoItem["Estoques"] ?? "N/D",
         ativo_nao_circulante: ativoItem["Ativo Não Circulante"] ?? "N/D",
         imobilizado: ativoItem["Imobilizado"] ?? "N/D",
         intangivel: ativoItem["Intangível"] ?? "N/D",
-        fornecedores: ativoItem["Adiantamento a fornecedores"] ?? "N/D",
-        emprestimos_cp: ativoItem["Depósitos Judiciais e Empréstimo Compulsórios"] ?? "N/D",
+        fornecedores: ativoItem["Adiantamento a fornecedores"] ?? "N/D", // se existir
+        emprestimos_cp: ativoItem["Depósito Judicial"] ?? "N/D",
         passivo_total: passivoItem.passivo_total ?? "N/D", // Corrigido
         passivo_circulante: passivoItem.passivo_circulante ?? "N/D", // Corrigido
         passivo_nao_circulante: passivoItem.passivo_nao_circulante ?? "N/D", // Corrigido

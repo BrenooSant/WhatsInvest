@@ -31,16 +31,9 @@ def buscar_valor(df: Optional[pd.DataFrame], termos: List[str], ano: int) -> flo
     if df is None or df.empty:
         print(f"DataFrame vazio ou None para o ano {ano}")
         return 0.0
-
-    # Criar máscara para termos usando regex
     pattern = '|'.join(termos)
     mask = df['DS_CONTA'].str.lower().str.contains(pattern, na=False, regex=True)
-    if 'DT_FIM_EXERC' in df.columns:
-        df.loc[:, 'DT_FIM_EXERC'] = pd.to_datetime(df['DT_FIM_EXERC'], errors='coerce')
-        linhas = df[mask & (df['DT_FIM_EXERC'].dt.year == ano)]
-    else:
-        linhas = df[mask]
-
+    linhas = df[mask]  # Removido o filtro por DT_FIM_EXERC
     if not linhas.empty:
         try:
             valor = float(linhas['VL_CONTA'].iloc[0])
@@ -49,6 +42,5 @@ def buscar_valor(df: Optional[pd.DataFrame], termos: List[str], ano: int) -> flo
         except Exception as e:
             print(f"Erro ao converter valor para termos {termos} no ano {ano}: {str(e)}")
             return 0.0
-    
-    print(f"Nenhum valor encontrado para termos {termos} no ano {ano}")
+    print(f"Nenhum valor encontrado para termos {termos} no ano {ano}. Valores disponíveis: {df['DS_CONTA'].unique().tolist()}")
     return 0.0
