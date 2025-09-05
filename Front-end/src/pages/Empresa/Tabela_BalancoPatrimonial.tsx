@@ -12,11 +12,12 @@ interface BalancoPatrimonialAno {
   ativo_nao_circulante: string;
   imobilizado: string;
   intangivel: string;
+  deposito_judicial: string;
   passivo_total: string;
   passivo_circulante: string;
+  passivo_nao_circulante: string;
   fornecedores: string;
   emprestimos_cp: string;
-  passivo_nao_circulante: string;
   emprestimos_lp: string;
   patrimonio_liquido: string;
 }
@@ -35,56 +36,58 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
 
   const fetchData = useCallback(async () => {
     try {
-      // Busca dados dos dois endpoints em paralelo
       const [ativosResponse, passivoResponse, patrimonioResponse] = await Promise.all([
         axios.get(`${BACKEND_URL}/ativos_personalizados/${cnpj}`),
         axios.get(`${BACKEND_URL}/passivo/${cnpj}`),
         axios.get(`${BACKEND_URL}/patrimonio_liquido/${cnpj}`)
       ]);
-
+      console.log("Resposta completa de ativos_personalizados:", ativosResponse.data);
       const ativosData = ativosResponse.data;
       const passivoData = passivoResponse.data;
-      const patrimonioData = patrimonioResponse.data
+      const patrimonioData = patrimonioResponse.data;
 
-      // Verifica se os dados são arrays válidos
       if (!Array.isArray(ativosData) || !Array.isArray(passivoData)) {
+        console.error("Dados inválidos: ativosData ou passivoData não são arrays", {
+          ativosData,
+          passivoData
+        });
         setData([]);
         setLoading(false);
         return;
       }
 
-      // Combina os anos disponíveis de ambos os endpoints
       const anos = [...new Set([...ativosData.map((d: any) => d.ano), ...passivoData.map((d: any) => d.ano)])].sort();
 
-      // Mapeia os dados para o formato esperado
       const formatado: BalancoPatrimonialAno[] = anos.map((ano) => {
-      const ativoItem = ativosData.find((d: any) => d.ano === ano) || {};
-      const passivoItem = passivoData.find((d: any) => d.ano === ano) || {};
-      const patrimonioItem = patrimonioData.find((d: any) => d.ano === ano) || {};
-
-      return {
-        ano,
-        ativo_total: ativoItem["ativov total"] ?? "N/D",
-        ativo_circulante: ativoItem["ativo circulante"] ?? "N/D",
-        caixa: ativoItem["caixa e equivalentes de caixa"] ?? "N/D",
-        recebiveis: ativoItem["securitizacao de recebiveis"] ?? "N/D", // se existir no backend
-        estoque: ativoItem["estoques"] ?? "N/D",
-        ativo_nao_circulante: ativoItem["ativo nao circulante"] ?? "N/D",
-        imobilizado: ativoItem["imobilizado"] ?? "N/D",
-        intangivel: ativoItem["intangivel"] ?? "N/D",
-        fornecedores: ativoItem["adiantamento a fornecedores"] ?? "N/D", // se existir
-        emprestimos_cp: ativoItem["deposito judicial"] ?? "N/D",
-        passivo_total: passivoItem.passivo_total ?? "N/D",
-        passivo_circulante: passivoItem.passivo_circulante ?? "N/D",
-        passivo_nao_circulante: passivoItem.passivo_nao_circulante ?? "N/D",
-        emprestimos_lp: "N/D",
-        patrimonio_liquido: patrimonioItem.valor ?? "N/D",
-      };
-
+        const ativoItem = ativosData.find((d: any) => d.ano === ano) || {};
+        const passivoItem = passivoData.find((d: any) => d.ano === ano) || {};
+        const patrimonioItem = patrimonioData.find((d: any) => d.ano === ano) || {};
+        console.log(`Ativo para ano ${ano}:`, ativoItem);
+        return {
+          ano,
+          ativo_total: ativoItem.ativo_total || ativoItem.Ativo_Total || "N/D", // Suporta ambas as formas
+          ativo_circulante: ativoItem.ativo_circulante || ativoItem.Ativo_Circulante || "N/D",
+          caixa: ativoItem.caixa || ativoItem.Caixa_e_Equivalentes_de_Caixa || "N/D",
+          recebiveis: "N/D",
+          estoque: ativoItem.estoque || ativoItem.Estoques || "N/D",
+          ativo_nao_circulante: ativoItem.ativo_nao_circulante || ativoItem.Ativo_Nao_Circulante || "N/D",
+          imobilizado: ativoItem.imobilizado || ativoItem.Imobilizado || "N/D",
+          intangivel: ativoItem.intangivel || ativoItem.Intangivel || "N/D",
+          deposito_judicial: ativoItem.deposito_judicial || ativoItem.Deposito_Judicial || "N/D",
+          passivo_total: passivoItem.passivo_total || "N/D",
+          passivo_circulante: passivoItem.passivo_circulante || "N/D",
+          passivo_nao_circulante: passivoItem.passivo_nao_circulante || "N/D",
+          fornecedores: "N/D",
+          emprestimos_cp: "N/D",
+          emprestimos_lp: "N/D",
+          patrimonio_liquido: patrimonioItem.valor || "N/D",
+        };
       });
 
+      console.log("Dados formatados:", formatado);
       setData(formatado);
     } catch (err: any) {
+      console.error("Erro na requisição:", err);
       setError(`Erro ao carregar dados do balanço patrimonial: ${err.message}`);
     } finally {
       setLoading(false);
@@ -104,11 +107,12 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
     { nome: "Ativo Não Circulante", chave: "ativo_nao_circulante" },
     { nome: "Imobilizado", chave: "imobilizado" },
     { nome: "Intangível", chave: "intangivel" },
+    { nome: "Depósito Judicial", chave: "deposito_judicial" },
     { nome: "Passivo Total", chave: "passivo_total" },
     { nome: "Passivo Circulante", chave: "passivo_circulante" },
+    { nome: "Passivo Não Circulante", chave: "passivo_nao_circulante" },
     { nome: "Fornecedores", chave: "fornecedores" },
     { nome: "Empréstimos CP", chave: "emprestimos_cp" },
-    { nome: "Passivo Não Circulante", chave: "passivo_nao_circulante" },
     { nome: "Empréstimos LP", chave: "emprestimos_lp" },
     { nome: "Patrimônio Líquido", chave: "patrimonio_liquido" },
   ];

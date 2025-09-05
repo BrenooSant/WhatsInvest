@@ -1,3 +1,4 @@
+import math
 import os
 import shutil
 from typing import List, Optional
@@ -8,10 +9,20 @@ def normalize_cnpj(cnpj: str) -> str:
     """Remove caracteres não numéricos do CNPJ."""
     return ''.join(filter(str.isdigit, cnpj))
 
-def format_currency(value: float) -> str:
+def format_currency(value) -> str:
     """Formata valor monetário no formato brasileiro."""
-    if value == 0:
-        return "00"
+    if value is None:
+        return "N/D"
+    try:
+        # trata NaN
+        if isinstance(value, float) and (math.isnan(value) or pd.isna(value)):
+            return "N/D"
+        value = float(value)
+    except Exception:
+        return "N/D"
+
+    if value == 0.0:
+        return "0,00"
     return f"R$ {value:,.2f}".replace(",", "v").replace(".", ",").replace("v", ".")
 
 def setup_temp_dir(temp_dir: str):

@@ -65,11 +65,15 @@ class PatrimonioLiquidoData(BaseModel):
 
 class AtivoData(BaseModel):
     ano: int
-    Ativo_Total: str | None = None
-    Ativo_Circulante: str | None = None
-    Caixa_e_Equivalentes_de_Caixa: str | None = None
-    Estoques: str | None = None
-    Ativo_Nao_Circulante: str | None = None
-    Imobilizado: str | None = None
-    Intangivel: str | None = None
-    Deposito_Judicial: str | None = None
+    ativo_total: str
+    ativo_circulante: str
+    caixa: str
+    estoque: str
+    ativo_nao_circulante: str
+    imobilizado: str
+    intangivel: str
+    deposito_judicial: str
+
+    class Config:
+        alias_generator = None  # Evita conversão automática de chaves
+        allow_population_by_field_name = True

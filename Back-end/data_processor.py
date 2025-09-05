@@ -388,20 +388,21 @@ def process_passivo_data(bpp_df: pd.DataFrame, ano: int) -> Optional[PassivoData
 def extrair_ativos_personalizados(cnpj: str, ano: int, bpa_df: pd.DataFrame) -> dict:
     # Dicionário: chave que o frontend espera → termo usado para buscar no BPA
     contas_desejadas = {
-        "Ativo Total": "ativo total",
-        "Ativo Circulante": "ativo circulante",
-        "Caixa e Equivalentes de Caixa": "caixa e equivalentes de caixa",
-        "Estoques": "estoques",
-        "Ativo Não Circulante": "ativo não circulante",
-        "Imobilizado": "imobilizado",
-        "Intangível": "intangível",
-        "Depósito Judicial": "depósito judicial",  # singular (como está no DS_CONTA)
+        "ativo_total": "ativo total",
+        "ativo_circulante": "ativo circulante",
+        "caixa": "caixa e equivalentes de caixa",
+        "estoque": "estoques",
+        "ativo_nao_circulante": "ativo não circulante",
+        "imobilizado": "imobilizado",
+        "intangivel": "intangível",
+        "deposito_judicial": "depósito judicial",
     }
 
     resultado = {"ano": ano}
-
     for chave_front, termo_backend in contas_desejadas.items():
         valor = buscar_valor(bpa_df, [termo_backend], ano)
         resultado[chave_front] = format_currency(valor)
 
     return resultado
+
+
