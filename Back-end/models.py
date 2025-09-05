@@ -62,4 +62,15 @@ class PassivoData(BaseModel):
 class PatrimonioLiquidoData(BaseModel):
     ano: int
     valor: float
-    
+
+class AtivosPersonalizados(BaseModel):
+    ano: int
+    ativo_total: Optional[float]
+    ativo_circulante: Optional[float]
+    caixa: Optional[float]
+    recebiveis: Optional[float]
+    estoque: Optional[float]
+    ativo_nao_circulante: Optional[float]
+    imobilizado: Optional[float]
+    intangivel: Optional[float]
+    deposito_judicial: Optional[float]
