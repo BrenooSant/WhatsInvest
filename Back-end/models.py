@@ -63,14 +63,13 @@ class PatrimonioLiquidoData(BaseModel):
     ano: int
     valor: float
 
-class AtivosPersonalizados(BaseModel):
+class AtivoData(BaseModel):
     ano: int
-    ativo_total: Optional[float]
-    ativo_circulante: Optional[float]
-    caixa: Optional[float]
-    recebiveis: Optional[float]
-    estoque: Optional[float]
-    ativo_nao_circulante: Optional[float]
-    imobilizado: Optional[float]
-    intangivel: Optional[float]
-    deposito_judicial: Optional[float]
+    Ativo_Total: str | None = None
+    Ativo_Circulante: str | None = None
+    Caixa_e_Equivalentes_de_Caixa: str | None = None
+    Estoques: str | None = None
+    Ativo_Nao_Circulante: str | None = None
+    Imobilizado: str | None = None
+    Intangivel: str | None = None
+    Deposito_Judicial: str | None = None

@@ -398,7 +398,7 @@ def extrair_ativos_personalizados(cnpj: str, ano: int, bpa_df: pd.DataFrame) -> 
         "Depósito Judicial": "depósito judicial",  # singular (como está no DS_CONTA)
     }
 
-    resultado = {"ano": str(ano)}
+    resultado = {"ano": ano}
 
     for chave_front, termo_backend in contas_desejadas.items():
         valor = buscar_valor(bpa_df, [termo_backend], ano)

@@ -14,11 +14,9 @@ from data_processor import (
     process_passivo_data,
     extrair_patrimonio_liquido
 )
-from models import CAPEXData, FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData, PatrimonioLiquidoData
-from utils import normalize_cnpj, setup_temp_dir, cleanup_temp_dir, raise_not_found
+from models import AtivoData, CAPEXData, FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData, PatrimonioLiquidoData
+from utils import normalize_cnpj, raise_not_found
 import pandas as pd
-import os
-import re
 import logging
 
 router = APIRouter()
@@ -222,7 +220,7 @@ async def get_capex(cnpj: str):
 
 
 # ---------------------------- ATIVOS PERSONALIZADOS ----------------------------
-@app.get("/ativos_personalizados/{cnpj}", response_model=List[Dict[str, str]])
+@app.get("/ativos_personalizados/{cnpj}", response_model=List[AtivoData])
 async def get_ativos_personalizados(cnpj: str):
     try:
         normalized_cnpj = normalize_cnpj(cnpj)

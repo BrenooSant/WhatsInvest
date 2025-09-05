@@ -64,22 +64,23 @@ const Tabela_BalancoPatrimonial: React.FC<Props> = ({ cnpj }) => {
 
       return {
         ano,
-                ativo_total: ativoItem["Ativo Total"] ?? "N/D",
-        ativo_circulante: ativoItem["Ativo Circulante"] ?? "N/D",
-        caixa: ativoItem["Caixa e Equivalentes de Caixa"] ?? "N/D",
-        recebiveis: ativoItem["Securitização de recebíveis"] ?? "N/D", // se não existir, pode deixar N/D
-        estoque: ativoItem["Estoques"] ?? "N/D",
-        ativo_nao_circulante: ativoItem["Ativo Não Circulante"] ?? "N/D",
-        imobilizado: ativoItem["Imobilizado"] ?? "N/D",
-        intangivel: ativoItem["Intangível"] ?? "N/D",
-        fornecedores: ativoItem["Adiantamento a fornecedores"] ?? "N/D", // se existir
-        emprestimos_cp: ativoItem["Depósito Judicial"] ?? "N/D",
-        passivo_total: passivoItem.passivo_total ?? "N/D", // Corrigido
-        passivo_circulante: passivoItem.passivo_circulante ?? "N/D", // Corrigido
-        passivo_nao_circulante: passivoItem.passivo_nao_circulante ?? "N/D", // Corrigido
-        emprestimos_lp: "N/D", // Ajuste se o backend incluir essa conta
-        patrimonio_liquido: patrimonioItem.valor ?? "N/D", // Verificar se o backend retorna isso
+        ativo_total: ativoItem["ativov total"] ?? "N/D",
+        ativo_circulante: ativoItem["ativo circulante"] ?? "N/D",
+        caixa: ativoItem["caixa e equivalentes de caixa"] ?? "N/D",
+        recebiveis: ativoItem["securitizacao de recebiveis"] ?? "N/D", // se existir no backend
+        estoque: ativoItem["estoques"] ?? "N/D",
+        ativo_nao_circulante: ativoItem["ativo nao circulante"] ?? "N/D",
+        imobilizado: ativoItem["imobilizado"] ?? "N/D",
+        intangivel: ativoItem["intangivel"] ?? "N/D",
+        fornecedores: ativoItem["adiantamento a fornecedores"] ?? "N/D", // se existir
+        emprestimos_cp: ativoItem["deposito judicial"] ?? "N/D",
+        passivo_total: passivoItem.passivo_total ?? "N/D",
+        passivo_circulante: passivoItem.passivo_circulante ?? "N/D",
+        passivo_nao_circulante: passivoItem.passivo_nao_circulante ?? "N/D",
+        emprestimos_lp: "N/D",
+        patrimonio_liquido: patrimonioItem.valor ?? "N/D",
       };
+
       });
 
       setData(formatado);
