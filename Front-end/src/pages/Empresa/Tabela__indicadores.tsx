@@ -28,52 +28,44 @@ const Tabela_FluxoCaixa: React.FC<Props> = ({ cnpj }) => {
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
-    console.log(`[DEBUG] Iniciando requisições para CNPJ: ${cnpj}`);
+  console.log(`[DEBUG] Iniciando requisição de fluxo de caixa para CNPJ: ${cnpj}`);
 
-    try {
-      const [fluxoResponse, capexResponse] = await Promise.all([
-        axios.get(`${BACKEND_URL}/fluxo_caixa/${cnpj}`),
-        axios.get(`${BACKEND_URL}/capex/${cnpj}`),
-      ]);
+  try {
+    const fluxoResponse = await axios.get(`${BACKEND_URL}/fluxo_caixa/${cnpj}`);
+    const fluxoData = fluxoResponse.data;
 
-      const anosDesejados = [2021, 2022, 2023, 2024];
+    const anosDesejados = [2021, 2022, 2023, 2024];
 
-      const fluxoData = fluxoResponse.data;
-      const capexData = capexResponse.data;
+    const formatado: FluxoCaixaAno[] = anosDesejados
+      .map((ano) => {
+        const fluxo = fluxoData.find((d: any) => d.ano === ano) || {};
+        return {
+          ano,
+          fco: fluxo.fco || "N/D",
+          fci: fluxo.fci || "N/D",
+          fcf: fluxo.fcf || "N/D",
+          fct: fluxo.fct || "N/D",
+          fcl: fluxo.fcl || "N/D",
+          fci_ll: fluxo.fci_ll || "N/D",
+          capex: fluxo.capex || "N/D",
+          capex_ll: fluxo.capex_ll || "N/D",
+          capex_fco: fluxo.capex_fco || "N/D",
+        };
+      })
+      .filter((item): item is FluxoCaixaAno => !!item);
 
-      const formatado: FluxoCaixaAno[] = anosDesejados
-        .map((ano) => {
-          const fluxo = fluxoData.find((d: any) => d.ano === ano) || {};
-          const capex = capexData.find((d: any) => d.ano === ano) || {};
-
-          return {
-            ano,
-            fco: fluxo.fco || "N/D",
-            fci: fluxo.fci || "N/D",
-            fcf: fluxo.fcf || "N/D",
-            fct: fluxo.fct || "N/D",
-            fcl: fluxo.fcl || "N/D",
-            fci_ll: fluxo.fci_ll || "N/D",
-            capex: capex.capex || fluxo.capex || "N/D",
-            capex_ll: fluxo.capex_ll || "N/D",
-            capex_fco: fluxo.capex_fco || "N/D",
-          };
-        })
-        .filter((item): item is FluxoCaixaAno => !!item);
-
-      setData(formatado);
-    } catch (err: any) {
-      const errorMessage =
-        err.response?.status === 404
-          ? "CNPJ não encontrado na base de dados"
-          : "Erro ao carregar dados do fluxo de caixa";
-      setError(errorMessage);
-      console.error("Erro:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [cnpj]);
-
+    setData(formatado);
+  } catch (err: any) {
+    const errorMessage =
+      err.response?.status === 404
+        ? "CNPJ não encontrado na base de dados"
+        : "Erro ao carregar dados do fluxo de caixa";
+    setError(errorMessage);
+    console.error("Erro:", err);
+  } finally {
+    setLoading(false);
+  }
+}, [cnpj]);
   useEffect(() => {
     if (cnpj) {
       setLoading(true);

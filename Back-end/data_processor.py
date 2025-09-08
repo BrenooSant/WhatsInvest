@@ -189,10 +189,15 @@ def process_capital_structure_data(bpa_df: pd.DataFrame, bpp_df: pd.DataFrame, a
     )
 
 
-
 def process_fluxo_caixa_data(cnpj: str, year: int, dfc_df: pd.DataFrame) -> Optional[FluxoCaixaData]:
     try:
-        dfc_filtrado = dfc_df[dfc_df['CNPJ_CIA'] == cnpj]
+        # Filtro por CNPJ + ano (fundamental!)
+        if 'DT_FIM_EXERC' in dfc_df.columns:
+            dfc_df['DT_FIM_EXERC'] = pd.to_datetime(dfc_df['DT_FIM_EXERC'], errors='coerce')
+            dfc_filtrado = dfc_df[(dfc_df['CNPJ_CIA'] == cnpj) & (dfc_df['DT_FIM_EXERC'].dt.year == year)]
+        else:
+            dfc_filtrado = dfc_df[dfc_df['CNPJ_CIA'] == cnpj]
+
         if dfc_filtrado.empty:
             print(f"Sem dados no DFC para o ano {year} e CNPJ {cnpj}")
             return None
@@ -205,132 +210,53 @@ def process_fluxo_caixa_data(cnpj: str, year: int, dfc_df: pd.DataFrame) -> Opti
                 if not row.empty:
                     valor = row['VL_CONTA'].iloc[0]
                     print(f"Encontrado '{termo}' com valor: {valor}")
-                    return valor
+                    return float(valor)
             print(f"Nenhum valor encontrado para termos: {termos}")
-            return 0
+            return 0.0
 
-        fco = get_val(["caixa líquido atividades operacionais"])
-        fci = get_val(["caixa líquido atividades de investimento"])
-        fcf = get_val(["caixa líquido atividades de financiamento"])
-        capex = get_val(["aquisição de imobilizado", "compra de imobilizado", "investimentos em imobilizado"])
-
-        lucro = 0
-        for termo in ["lucro líquido", "lucro liquido", "lucro líquido consolidado"]:
-            row = dfc_filtrado[dfc_filtrado['DS_CONTA'].str.contains(termo, case=False, na=False)]
-            if not row.empty:
-                lucro = row['VL_CONTA'].iloc[0]
-                print(f"Lucro encontrado para '{termo}': {lucro}")
-                break
-            else:
-                print(f"Lucro não encontrado para '{termo}'")
-
-        fct = fco + fci + fcf  # Fluxo de Caixa Total
-        fcl = fco - capex      # Fluxo de Caixa Livre (proxy)
-
-        def safe_div(a, b):
-            return f"{(a / b):.2f}" if b else "N/A"
-
-        return FluxoCaixaData(
-            ano=year,
-            fco=format_currency(fco),
-            fci=format_currency(fci),
-            fcf=format_currency(fcf),
-            fct=format_currency(fct),
-            fcl=format_currency(fcl),
-            fci_ll=safe_div(fci, lucro),
-            capex=format_currency(capex),
-            capex_ll=safe_div(capex, lucro),
-            capex_fco=safe_div(capex, fco)
-        )
-    except Exception as e:
-        print(f"Erro ao processar fluxo de caixa para {cnpj} no ano {year}: {str(e)}")
-        return None
-
-
-def extrair_capex(ano: int, dfc_df: pd.DataFrame, cnpj: str) -> Optional[dict]:
-    # Validação de colunas
-    required_columns = ['CNPJ_CIA', 'DT_FIM_EXERC', 'DS_CONTA', 'VL_CONTA']
-    if not all(col in dfc_df.columns for col in required_columns):
-        print(f"Colunas obrigatórias ausentes no DataFrame para o ano {ano}")
-        return None
-
-    # Converter VL_CONTA para numérico
-    dfc_df['VL_CONTA'] = pd.to_numeric(dfc_df['VL_CONTA'], errors='coerce')
-    if dfc_df['VL_CONTA'].isna().any():
-        print(f"Valores inválidos em VL_CONTA para o ano {ano}")
-        return None
-
-    # Filtrar por ano e CNPJ
-    dfc_ano = dfc_df[(dfc_df['DT_FIM_EXERC'].dt.year == ano) & (dfc_df['CNPJ_CIA'] == cnpj)]
-    if dfc_ano.empty:
-        print(f"Nenhum dado encontrado para o ano {ano} e CNPJ {cnpj}")
-        return None
-
-    termos_capex = [
-        'aquisição de imobilizado',
-        'adições ao imobilizado',
-        'investimentos em imobilizado',
-        'aquisição de ativos imobilizados',
-        'aquisição de ativos não circulantes',
-        'investimentos em ativos não circulantes',
-        'adições ao ativo intangível',
-        'aquisição de intangíveis',
-        'aquisição de ativos intangíveis',
-        'adições ao ativo permanente',
-        'adições ao imobilizado e intangível'
-    ]
-
-    # Combinar termos em um padrão regex
-    pattern = '|'.join(termos_capex)
-    linhas_capex = dfc_ano[dfc_ano['DS_CONTA'].str.contains(pattern, case=False, na=False, regex=True)]
-
-    if not linhas_capex.empty:
-        capex_total = float(linhas_capex['VL_CONTA'].abs().sum())  # Converter np.float64 para float
-        return {"ano": ano, "capex": round(capex_total, 2)}
-    
-    return None
-
-
-def process_fluxo_caixa_data(dfc_df: pd.DataFrame, cnpj: str, year: int) -> Optional[FluxoCaixaData]:
-    try:
-        dfc_filtrado = dfc_df[dfc_df['CNPJ_CIA'] == cnpj]
-        if dfc_filtrado.empty:
-            print(f"Sem dados no DFC para o ano {year} e CNPJ {cnpj}")
-            return None
-
-        print(f"Contas disponíveis em DS_CONTA: {dfc_filtrado['DS_CONTA'].unique().tolist()}")
-
-        def get_val(termos):
-            for termo in termos:
-                row = dfc_filtrado[dfc_filtrado['DS_CONTA'].str.contains(termo, case=False, na=False)]
-                if not row.empty:
-                    valor = row['VL_CONTA'].iloc[0]
-                    print(f"Encontrado '{termo}' com valor: {valor}")
-                    return valor
-            print(f"Nenhum valor encontrado para termos: {termos}")
-            return 0
-
+        # Valores principais
         fco = get_val(["atividades operacionais", "fluxo de caixa das atividades operacionais"])
         fci = get_val(["atividades de investimento", "fluxo de caixa das atividades de investimento"])
-        financiamento = get_val(["atividades de financiamento", "fluxo de caixa das atividades de financiamento"])
-        capex = get_val(["aquisição de imobilizado", "compra de imobilizado", "investimentos em imobilizado"])
+        fcf = get_val(["atividades de financiamento", "fluxo de caixa das atividades de financiamento"])
 
-        lucro = 0
+        # CAPEX (sempre como valor absoluto)
+        termos_capex = [
+            'aquisição de imobilizado',
+            'adições ao imobilizado',
+            'investimentos em imobilizado',
+            'aquisição de ativos imobilizados',
+            'aquisição de ativos não circulantes',
+            'investimentos em ativos não circulantes',
+            'adições ao ativo intangível',
+            'aquisição de intangíveis',
+            'aquisição de ativos intangíveis',
+            'adições ao ativo permanente',
+            'adições ao imobilizado e intangível'
+        ]
+        capex = abs(get_val(termos_capex))
+
+        # Lucro líquido
+        lucro = 0.0
         for termo in ["lucro líquido", "lucro liquido", "lucro líquido consolidado"]:
             row = dfc_filtrado[dfc_filtrado['DS_CONTA'].str.contains(termo, case=False, na=False)]
             if not row.empty:
-                lucro = row['VL_CONTA'].iloc[0]
+                lucro = float(row['VL_CONTA'].iloc[0])
                 print(f"Lucro encontrado para '{termo}': {lucro}")
                 break
             else:
                 print(f"Lucro não encontrado para '{termo}'")
 
-        fcf = fco + fci
-        fct = fco + fci + financiamento
+        # Cálculos derivados
+        fct = fco + fci + fcf
         fcl = fco - capex
 
-        def safe_div(a, b):
-            return f"{(a / b):.2f}" if b else "N/A"
+        # Função auxiliar para divisões seguras
+        def safe_div(a, b, perc=False):
+            if not b:
+                return "N/A"
+            if perc:
+                return f"{(a / b * 100):.0f}%"
+            return f"{(a / b):.2f}"
 
         return FluxoCaixaData(
             ano=year,
@@ -339,16 +265,15 @@ def process_fluxo_caixa_data(dfc_df: pd.DataFrame, cnpj: str, year: int) -> Opti
             fcf=format_currency(fcf),
             fct=format_currency(fct),
             fcl=format_currency(fcl),
-            fci_ll=safe_div(fci, lucro),
+            fci_ll=safe_div(fci, lucro),          # decimal
             capex=format_currency(capex),
-            capex_ll=safe_div(capex, lucro),
-            capex_fco=safe_div(capex, fco)
+            capex_ll=safe_div(capex, lucro),      # decimal
+            capex_fco=safe_div(capex, fco, perc=True)  # percentual
         )
+
     except Exception as e:
         print(f"Erro ao processar fluxo de caixa para {cnpj} no ano {year}: {str(e)}")
-        return None            
-                         
-
+        return None      
 
 def extrair_patrimonio_liquido(bpp_df: pd.DataFrame) -> float:
     bpp_df_filtrado = bpp_df[

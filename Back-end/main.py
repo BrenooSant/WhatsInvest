@@ -4,7 +4,6 @@ from typing import Dict, List
 from config import TICKER_TO_CNPJ, CVM_URLS, TEMP_DIR
 from cvm_scraper import find_parquet_files, load_bpp_data 
 from data_processor import (
-    extrair_capex,
     process_company_data,
     extrair_dre_detalhado,
     process_capital_structure_data,
@@ -14,7 +13,7 @@ from data_processor import (
     process_passivo_data,
     extrair_patrimonio_liquido
 )
-from models import AtivoData, CAPEXData, FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData, PatrimonioLiquidoData
+from models import AtivoData, FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData, PatrimonioLiquidoData
 from utils import normalize_cnpj, raise_not_found
 import pandas as pd
 import logging
@@ -171,52 +170,38 @@ async def get_metricas_financeiras(cnpj: str):
 async def get_fluxo_caixa(cnpj: str):
     normalized_cnpj = normalize_cnpj(cnpj)
     resultados = []
+
     for _, year in CVM_URLS:
         if year < 2021:
             continue
 
-        # Extrair arquivos Parquet
         _, _, dfc_file, _ = find_parquet_files(str(year))
         if not dfc_file:
             continue
 
-        # Ler o DataFrame completo do DFC
         dfc_df = pd.read_parquet(dfc_file)
 
-        # Chamar a função passando o DataFrame completo + CNPJ + ano
-        dados = process_fluxo_caixa_data(dfc_df, normalized_cnpj, year)
-        if dados:
-            resultados.append(dados)
+        # Garantir que DT_FIM_EXERC existe e está como datetime
+        if 'DT_FIM_EXERC' in dfc_df.columns:
+            dfc_df['DT_FIM_EXERC'] = pd.to_datetime(dfc_df['DT_FIM_EXERC'], errors='coerce')
+            anos_disponiveis = dfc_df['DT_FIM_EXERC'].dt.year.dropna().unique()
+        else:
+            anos_disponiveis = [year]
+
+        # Processar cada ano encontrado
+        for ano in anos_disponiveis:
+            dfc_ano = dfc_df[dfc_df['DT_FIM_EXERC'].dt.year == ano] if 'DT_FIM_EXERC' in dfc_df.columns else dfc_df
+            dados = process_fluxo_caixa_data(normalized_cnpj, int(ano), dfc_ano)
+            if dados:
+                resultados.append(dados)
 
     if not resultados:
-        raise_not_found("Fluxo de caixa não encontrado")
-    
-    # Ordenar pelo ano
-    return sorted(resultados, key=lambda x: x.ano)
+        raise HTTPException(status_code=404, detail="Fluxo de caixa não encontrado")
 
-# ---------------------------- CAPEX ----------------------------
-@app.get("/capex/{cnpj}", response_model=List[float])
-async def get_capex(cnpj: str):
-    normalized_cnpj = normalize_cnpj(cnpj)
-    capex_anos = []
+    # Evita duplicados (mesmo ano várias vezes)
+    resultados_unicos = {r.ano: r for r in resultados}.values()
 
-    for _, year in CVM_URLS:
-        if year < 2021:
-            continue
-
-        _, _, dfc_file, _ = find_parquet_files(str(year))
-        if not dfc_file:
-            continue
-
-        dfc_df = pd.read_parquet(dfc_file)
-
-        valor_capex = extrair_capex(year, dfc_df, normalized_cnpj)  # ordem correta
-        if valor_capex:
-            capex_anos.append(valor_capex['capex'])
-
-    if not capex_anos:
-        raise_not_found("CAPEX não encontrado")
-    return capex_anos
+    return sorted(resultados_unicos, key=lambda x: x.ano)
 
 
 # ---------------------------- ATIVOS PERSONALIZADOS ----------------------------

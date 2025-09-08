@@ -47,11 +47,7 @@ class FluxoCaixaData(BaseModel):
     fci_ll: str
     capex: str
     capex_ll: str
-    capex_fco: str                                                                  
-
-class CAPEXData(BaseModel): 
-    ano: int
-    capex: float
+    capex_fco: str                                                            
 
 class PassivoData(BaseModel):
     ano: int
@@ -77,3 +73,4 @@ class AtivoData(BaseModel):
     class Config:
         alias_generator = None  # Evita conversão automática de chaves
         allow_population_by_field_name = True
+
