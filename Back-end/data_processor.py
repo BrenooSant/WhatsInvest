@@ -1,65 +1,168 @@
 # data_processor.py
-from fastapi import logger
+import os
+from fastapi import HTTPException, logger
+import requests
 import pandas as pd
-from typing import Dict, Optional, List
+from typing import Dict, Optional, List, Union
 from models import FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData
 from utils import buscar_valor, format_currency
+import logging
 
-def calcular_metricas(cnpj: str, ano: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[dict]:
-    ebitda = buscar_valor(dre_df, ["EBITDA"], ano)
-    lucro = buscar_valor(dre_df, ["Lucro Líquido"], ano)
-    dividendos = buscar_valor(dre_df, ["Dividendo"], ano)
-    receita = buscar_valor(dre_df, ["Receita Líquida"], ano)
-    ativos = buscar_valor(bpa_df, ["Ativo Total"], ano)
-    passivos = buscar_valor(bpa_df, ["Passivo Total"], ano)
-    pl = buscar_valor(bpa_df, ["Patrimônio Líquido"], ano)
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+BRAPI_TOKEN = os.getenv("VITE_BRAPI_TOKEN")
+BACKEND_URL = os.getenv("VITE_BACKEND_URL")
+
+def safe_div(numerador, denominador):
+    """Divide dois números com segurança, retornando None se inválido."""
+    try:
+        if numerador is None or denominador is None or denominador == 0:
+            return None
+        return numerador / denominador
+    except Exception:
+        return None
+
+def get_financials_from_backend(cnpj: str):
+    try:
+        url = f"{BACKEND_URL}/financials/{cnpj}"
+        resp = requests.get(url)
+        resp.raise_for_status()
+        data = resp.json()
+        if not isinstance(data, list):
+            raise ValueError("Formato inesperado de dados do backend")
+        return data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar dados financeiros: {str(e)}")
+
+def get_stock_prices(ticker: str, start_year: int, end_year: int):
+    try:
+        headers = {"Authorization": f"Bearer {BRAPI_TOKEN}"}
+        url = f"https://brapi.dev/api/quote/{ticker}?range=10y&interval=1y"
+        resp = requests.get(url, headers=headers)
+        resp.raise_for_status()
+        data = resp.json()
+        prices = {}
+        if "results" in data and len(data["results"]) > 0:
+            for item in data["results"][0].get("historicalData", []):
+                year = pd.to_datetime(item["date"]).year
+                if start_year <= year <= end_year:
+                    prices[year] = float(item["closePrice"])
+        return prices
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar preços da ação: {str(e)}")
+
+def calculate_all_metrics(dfs: Dict[str, pd.DataFrame], ticker: str) -> Dict[str, Union[str, float]]:
+    """Calcula múltiplos e indicadores financeiros"""
+    try:
+        dre = getattr(dfs, "dre", pd.DataFrame())
+        bpa = getattr(dfs, "bpa", pd.DataFrame())
+        passivo = getattr(dfs, "passivo", pd.DataFrame())
 
 
-    # Cálculos
-    margem_ebitda = (ebitda / receita * 100) if receita else 0
-    roa = (lucro / ativos * 100) if ativos else 0
-    roe = (lucro / pl * 100) if pl else 0
-    roic = ((lucro * 0.75) / (ativos - passivos) * 100) if ativos and passivos else 0
-    div_payout = (dividendos / lucro * 100) if lucro else 0
+        # Receita líquida
+        receita = buscar_valor(dre, ["receita líquida de vendas e/ou serviços", "receita líquida", "receita de vendas", "receita operacional"], "valor")
 
-    return {
-        "ano": ano,
-        "ebitda": ebitda,
-        "marg_ebitda": margem_ebitda,
-        "roe": roe,
-        "roa": roa,
-        "roic": roic,
-        "div_payout": div_payout
-    }
+        # Lucro líquido
+        lucro = buscar_valor(dre, ["lucro líquido do exercício", "lucro líquido", "lucro consolidado"], "valor")
+
+        # Patrimônio Líquido
+        pl = buscar_valor(bpa, ["patrimônio líquido", "patrimonio liquido", "patrimônio líquido consolidado"], "valor")
+
+        # Caixa / Disponibilidades
+        caixa = buscar_valor(bpa, ["caixa e equivalentes de caixa", "disponibilidades"], "valor")
+
+        # Dívida Bruta
+        divida_bruta = buscar_valor(passivo, ["empréstimos e financiamentos", "financiamentos", "dívida bruta"], "valor")
+
+        # Dívida Líquida
+        divida_liquida = divida_bruta - caixa if divida_bruta is not None and caixa is not None else None
+
+        # NOPAT (simplificação: lucro líquido após impostos)
+        nopat = lucro
+
+        # Ativos totais
+        ativos = buscar_valor(bpa, ["ativo total", "ativos totais"], "valor")
+
+        # Preço da ação (último preço BRAPI)
+        try:
+            url = f"https://brapi.dev/api/quote/{ticker}?token={BRAPI_TOKEN}"
+            response = requests.get(url)
+            response.raise_for_status()
+            data = response.json()
+            preco = float(data["results"][0].get("regularMarketPrice", 0.0)) if data.get("results") else 0.0
+        except Exception as e:
+            logger.error(f"Erro ao buscar preço BRAPI: {e}")
+            preco = 0.0
+
+        # --- Cálculos ---
+        pl_pos = pl if pl and pl > 0 else None
+        ativos_pos = ativos if ativos and ativos > 0 else None
+
+        pl_ativo_val = safe_div(pl, ativos)
+        roe_val = safe_div(lucro, pl)
+        roa_val = safe_div(lucro, ativos)
+        roic_val = safe_div(nopat, (pl or 0) + (divida_liquida or 0))
+
+        return {
+            "Preço": format_currency(preco),
+            "PL/Ativos": f"{pl_ativo_val * 100:.2f}%" if pl_ativo_val is not None else "N/D",
+            "ROE": f"{roe_val * 100:.2f}%" if roe_val is not None else "N/D",
+            "ROA": f"{roa_val * 100:.2f}%" if roa_val is not None else "N/D",
+            "ROIC": f"{roic_val * 100:.2f}%" if roic_val is not None else "N/D",
+        }
 
 
-
-
+    except Exception as e:
+        logger.error(f"Erro em calculate_all_metrics: {e}")
+        raise HTTPException(status_code=500, detail="Erro ao calcular métricas")
 
 def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[FinancialData]:
     try:
         dre_company = dre_df[dre_df['CNPJ_CIA'] == cnpj]
         bpa_company = bpa_df[bpa_df['CNPJ_CIA'] == cnpj]
-        print(f"CNPJ buscado: {cnpj}")
-        print(f"DRE rows: {len(dre_company)}, BPA rows: {len(bpa_company)}")
+        logger.debug(f"CNPJ buscado: {cnpj}")
+        logger.debug(f"DRE rows: {len(dre_company)}, BPA rows: {len(bpa_company)}")
+        logger.debug(f"Contas DRE disponíveis: {dre_company['DS_CONTA'].unique().tolist()}")
+        logger.debug(f"Contas BPA disponíveis: {bpa_company['DS_CONTA'].unique().tolist()}")
 
         if dre_company.empty or bpa_company.empty:
-            print(f"Nenhum dado encontrado para CNPJ {cnpj} no ano {year}")
+            logger.warning(f"Nenhum dado encontrado para CNPJ {cnpj} no ano {year}")
             return None
 
         if 'ORDEM_EXERC' in dre_company.columns and 'ORDEM_EXERC' in bpa_company.columns:
             dre_company = dre_company[dre_company['ORDEM_EXERC'] == 'ÚLTIMO']
             bpa_company = bpa_company[bpa_company['ORDEM_EXERC'] == 'ÚLTIMO']
-            print(f"Filtrado por ORDEM_EXERC='ÚLTIMO': DRE rows={len(dre_company)}, BPA rows={len(bpa_company)}")
+            logger.debug(f"Filtrado por ORDEM_EXERC='ÚLTIMO': DRE rows={len(dre_company)}, BPA rows={len(bpa_company)}")
+            logger.debug(f"Contas DRE após filtro: {dre_company['DS_CONTA'].unique().tolist()}")
+            logger.debug(f"Contas BPA após filtro: {bpa_company['DS_CONTA'].unique().tolist()}")
 
-        receita_row = dre_company[dre_company['DS_CONTA'].str.contains("receita", case=False, na=False)]
-        lucro_row = dre_company[dre_company['DS_CONTA'].str.contains("lucro", case=False, na=False)]
-        pl_row = bpa_company[bpa_company['DS_CONTA'].str.contains("patrimônio", case=False, na=False)]
-        ativos_row = bpa_company[bpa_company['DS_CONTA'].str.contains("ativo total", case=False, na=False)]
+        if dre_company.empty or bpa_company.empty:
+            logger.warning(f"Dados vazios após filtro ORDEM_EXERC='ÚLTIMO' para CNPJ {cnpj} no ano {year}")
+            return None
+
+        receita_row = dre_company[dre_company['DS_CONTA'].str.contains(
+            "receita líquida|receita de vendas|receita operacional|receita bruta",
+            case=False, na=False
+        )]
+        lucro_row = dre_company[dre_company['DS_CONTA'].str.contains(
+            "lucro líquido|lucro consolidado|lucro do exercício",
+            case=False, na=False
+        )]
+        pl_row = bpa_company[bpa_company['DS_CONTA'].str.contains(
+            "patrimônio líquido|patrimonio liquido|patrimônio líquido consolidado",
+            case=False, na=False
+        )]
+        ativos_row = bpa_company[bpa_company['DS_CONTA'].str.contains(
+            "ativo total|ativos totais",
+            case=False, na=False
+        )]
         operacional_row = dre_company[dre_company['DS_CONTA'].str.contains(
             "resultado operacional|lucro operacional|resultado antes do resultado financeiro|lucro antes do resultado financeiro e tributos|resultado operacional líquido|lucro antes das despesas financeiras",
             case=False, na=False
         )]
+
+        logger.debug(f"Receita rows: {len(receita_row)}, Lucro rows: {len(lucro_row)}, PL rows: {len(pl_row)}, Ativos rows: {len(ativos_row)}, Operacional rows: {len(operacional_row)}")
 
         receita = receita_row['VL_CONTA'].iloc[0] if not receita_row.empty else 0
         lucro = lucro_row['VL_CONTA'].iloc[0] if not lucro_row.empty else 0
@@ -67,7 +170,10 @@ def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.
         ativos = ativos_row['VL_CONTA'].iloc[0] if not ativos_row.empty else 1
         operacional = operacional_row['VL_CONTA'].iloc[0] if not operacional_row.empty else 0
 
-        ir_csll_row = dre_company[dre_company['DS_CONTA'].str.contains("imposto de renda|contribuição social|ir e csll", case=False, na=False)]
+        ir_csll_row = dre_company[dre_company['DS_CONTA'].str.contains(
+            "imposto de renda|contribuição social|ir e csll",
+            case=False, na=False
+        )]
         ir_csll = ir_csll_row['VL_CONTA'].iloc[0] if not ir_csll_row.empty else 0
         nopat = operacional - ir_csll if operacional != 0 else 0
 
@@ -86,7 +192,7 @@ def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.
             ROIC=round(roic, 2)
         )
     except Exception as e:
-        print(f"Erro ao processar dados para {cnpj} no ano {year}: {str(e)}")
+        logger.error(f"Erro ao processar dados para {cnpj} no ano {year}: {str(e)}")
         return None
 
 def extrair_dre_detalhado(cnpj: str, year: int, dre_df: pd.DataFrame) -> Optional[DREDetalhado]:

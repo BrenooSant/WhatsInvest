@@ -1,15 +1,15 @@
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from typing import Dict, List
+from typing import Dict, List, Union
 from config import TICKER_TO_CNPJ, CVM_URLS, TEMP_DIR
 from cvm_scraper import find_parquet_files, load_bpp_data 
 from data_processor import (
+    calculate_all_metrics,
     process_company_data,
     extrair_dre_detalhado,
     process_capital_structure_data,
     process_fluxo_caixa_data,
     extrair_ativos_personalizados,
-    calcular_metricas,
     process_passivo_data,
     extrair_patrimonio_liquido
 )
@@ -19,6 +19,7 @@ import pandas as pd
 import logging
 
 router = APIRouter()
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 app = FastAPI()
 
@@ -137,33 +138,6 @@ async def get_capital_structure(cnpj: str):
     if not estrutura:
         raise_not_found("Estrutura de capital não encontrada")
     return sorted(estrutura, key=lambda x: x.ano)
-
-# ---------------------------- MÉTRICAS ----------------------------
-@app.get("/metricas/{cnpj}")
-async def get_metricas_financeiras(cnpj: str):
-    normalized_cnpj = normalize_cnpj(cnpj)
-    metricas = []
-
-    for _, year in CVM_URLS:
-        if year < 2021:
-            continue
-        dre_file, bpa_file, _ = find_parquet_files(str(year))
-        if not dre_file or not bpa_file:
-            continue
-
-        dre_df = pd.read_parquet(dre_file)
-        bpa_df = pd.read_parquet(bpa_file)
-
-        dre_year = dre_df[(dre_df['CNPJ_CIA'] == normalized_cnpj) & (pd.to_datetime(dre_df['DT_FIM_EXERC']).dt.year == year)]
-        bpa_year = bpa_df[(bpa_df['CNPJ_CIA'] == normalized_cnpj) & (pd.to_datetime(bpa_df['DT_FIM_EXERC']).dt.year == year)]
-
-        dados = calcular_metricas(normalized_cnpj, year, dre_year, bpa_year)
-        if dados:
-            metricas.append(dados)
-
-    if not metricas:
-        raise_not_found("Métricas não encontradas")
-    return sorted(metricas, key=lambda x: x['ano'])
 
 # ---------------------------- FLUXO DE CAIXA ----------------------------
 @app.get("/fluxo_caixa/{cnpj}", response_model=List[FluxoCaixaData])
@@ -323,3 +297,59 @@ async def get_patrimonio_liquido(cnpj: str):
         raise_not_found("Dados de patrimônio líquido não encontrados")
 
     return sorted(resultados, key=lambda x: x["ano"])
+
+
+@app.get("/metrics/{ticker}", response_model=Dict[str, Union[str, float]])
+async def get_company_metrics(ticker: str, n_acoes: int = None):
+    try:
+        ticker_upper = ticker.upper()
+        if ticker_upper not in TICKER_TO_CNPJ:
+            raise_not_found(f"Ticker {ticker_upper} não encontrado")
+        
+        cnpj = TICKER_TO_CNPJ[ticker_upper]
+        normalized_cnpj = normalize_cnpj(cnpj)
+
+        # --- pegar últimos dados financeiros disponíveis ---
+        financials = []
+        for _, year in sorted(CVM_URLS, key=lambda x: x[1], reverse=True):  # começa do mais recente
+            if not isinstance(year, int):
+                logger.warning(f"Ano inválido encontrado: {year}")
+                continue
+            logger.debug(f"Processando ano: {year}")
+            dre_file, bpa_file, _, _ = find_parquet_files(str(year))
+            if not dre_file or not bpa_file:
+                logger.warning(f"Arquivos Parquet não encontrados para o ano {year}")
+                continue
+
+            dre_df = pd.read_parquet(dre_file)
+            bpa_df = pd.read_parquet(bpa_file)
+
+            dre_df['ANO_EXERC'] = pd.to_datetime(dre_df['DT_FIM_EXERC'], errors='coerce').dt.year
+            bpa_df['ANO_EXERC'] = pd.to_datetime(bpa_df['DT_FIM_EXERC'], errors='coerce').dt.year
+
+            dre_year_df = dre_df[(dre_df['CNPJ_CIA'] == normalized_cnpj) & (dre_df['ANO_EXERC'] == year)]
+            bpa_year_df = bpa_df[(bpa_df['CNPJ_CIA'] == normalized_cnpj) & (bpa_df['ANO_EXERC'] == year)]
+
+            logger.debug(f"DRE filtrado para CNPJ {normalized_cnpj} e ano {year}: {len(dre_year_df)} linhas")
+            logger.debug(f"BPA filtrado para CNPJ {normalized_cnpj} e ano {year}: {len(bpa_year_df)} linhas")
+
+            if dre_year_df.empty or bpa_year_df.empty:
+                logger.warning(f"Dados financeiros não encontrados para CNPJ {normalized_cnpj} no ano {year}")
+                continue
+
+            dfs = process_company_data(normalized_cnpj, year, dre_year_df, bpa_year_df)
+            if dfs:
+                financials = dfs
+                break  # pega apenas o último ano disponível
+
+        if not financials:
+            raise_not_found(f"Nenhuma métrica financeira encontrada para o ticker {ticker_upper}")
+
+        metrics = calculate_all_metrics(financials, ticker_upper)
+        return metrics
+
+    except HTTPException as e:
+        raise e
+    except Exception as e:
+        logger.error(f"Erro ao calcular métricas para o ticker {ticker_upper}: {e}")
+        raise HTTPException(status_code=500, detail=f"Erro interno ao processar métricas: {str(e)}")
