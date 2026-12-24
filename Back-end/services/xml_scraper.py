@@ -10,6 +10,13 @@ from fastapi.middleware.cors import CORSMiddleware
 import shutil
 from datetime import datetime
 
+from services.indicadores import (
+    calcular_margem_liquida,
+    calcular_roe,
+    lucro_liquido,
+    patrimonio_liquido,
+)
+
 app = FastAPI()
 
 app.add_middleware(
@@ -324,7 +331,8 @@ class FinancialData(BaseModel):
     Ano: str
     Receita_Liquida: str
     Lucro_Liquido: str
-    ROE: float
+    ROE: Optional[float]
+    Margem_Liquida: Optional[float]
 
 def normalize_cnpj(cnpj: str) -> str:
     return ''.join(filter(str.isdigit, cnpj))
@@ -347,54 +355,51 @@ def download_and_extract(url: str, extract_to: str):
         raise HTTPException(status_code=500, detail=f"Erro ao baixar arquivos: {str(e)}")
 
 def find_csv_files(extract_to: str, year: str):
-    """Busca arquivos CSV correspondentes a DRE e BPA no diretório extraído."""
+    """Busca os CSVs consolidados da DRE e do balanço passivo (BPP)."""
     dre_file = None
-    bpa_file = None
+    bpp_file = None
     for file_name in os.listdir(extract_to):
         file_lower = file_name.lower()
         if 'dre_con' in file_lower and year in file_lower and file_lower.endswith('.csv'):
             dre_file = os.path.join(extract_to, file_name)
-        if 'bpa_con' in file_lower and year in file_lower and file_lower.endswith('.csv'):
-            bpa_file = os.path.join(extract_to, file_name)
-    print(f"Arquivos encontrados: DRE={dre_file}, BPA={bpa_file}")
-    return dre_file, bpa_file
+        if 'bpp_con' in file_lower and year in file_lower and file_lower.endswith('.csv'):
+            bpp_file = os.path.join(extract_to, file_name)
+    print(f"Arquivos encontrados: DRE={dre_file}, BPP={bpp_file}")
+    return dre_file, bpp_file
 
-def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[FinancialData]:
+def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpp_df: pd.DataFrame) -> Optional[FinancialData]:
     try:
         # Filtrar dados pelo CNPJ
         dre_company = dre_df[dre_df['CNPJ_CIA'] == cnpj]
-        bpa_company = bpa_df[bpa_df['CNPJ_CIA'] == cnpj]
+        bpp_company = bpp_df[bpp_df['CNPJ_CIA'] == cnpj]
         print(f"CNPJ buscado: {cnpj}")
-        print(f"DRE rows: {len(dre_company)}, BPA rows: {len(bpa_company)}")
+        print(f"DRE rows: {len(dre_company)}, BPP rows: {len(bpp_company)}")
 
-        if dre_company.empty or bpa_company.empty:
+        if dre_company.empty or bpp_company.empty:
             print(f"Nenhum dado encontrado para CNPJ {cnpj} no ano {year}")
             return None
 
         # Priorizar o registro mais recente (ORDEM_EXERC = 'ÚLTIMO' se disponível)
-        if 'ORDEM_EXERC' in dre_company.columns and 'ORDEM_EXERC' in bpa_company.columns:
+        if 'ORDEM_EXERC' in dre_company.columns and 'ORDEM_EXERC' in bpp_company.columns:
             dre_company = dre_company[dre_company['ORDEM_EXERC'] == 'ÚLTIMO']
-            bpa_company = bpa_company[bpa_company['ORDEM_EXERC'] == 'ÚLTIMO']
-            print(f"Filtrado por ORDEM_EXERC='ÚLTIMO': DRE rows={len(dre_company)}, BPA rows={len(bpa_company)}")
+            bpp_company = bpp_company[bpp_company['ORDEM_EXERC'] == 'ÚLTIMO']
+            print(f"Filtrado por ORDEM_EXERC='ÚLTIMO': DRE rows={len(dre_company)}, BPP rows={len(bpp_company)}")
 
-        # Buscar linhas relevantes
         receita_row = dre_company[dre_company['DS_CONTA'].str.contains("receita", case=False, na=False)]
-        lucro_row = dre_company[dre_company['DS_CONTA'].str.contains("lucro", case=False, na=False)]
-        pl_row = bpa_company[bpa_company['DS_CONTA'].str.contains("patrimônio", case=False, na=False)]
-        print(f"Receita rows: {len(receita_row)}, Lucro rows: {len(lucro_row)}, PL rows: {len(pl_row)}")
-
-        # Se houver múltiplas linhas, pegar a primeira (mais recente ou consolidada)
         receita = receita_row['VL_CONTA'].iloc[0] if not receita_row.empty else 0
-        lucro = lucro_row['VL_CONTA'].iloc[0] if not lucro_row.empty else 0
-        pl = pl_row['VL_CONTA'].iloc[0] if not pl_row.empty else 1
+        lucro = lucro_liquido(dre_company)
+        patrimonio = patrimonio_liquido(bpp_company)
 
-        roe = (lucro / receita) * 1000 if pl != 0 else 0
+        if lucro is None:
+            print(f"Lucro líquido não encontrado para CNPJ {cnpj} no ano {year}")
+            return None
 
         return FinancialData(
             Ano=str(year),
             Receita_Liquida=format_currency(receita),
             Lucro_Liquido=format_currency(lucro),
-            ROE=round(roe, 2))
+            ROE=calcular_roe(lucro, patrimonio),
+            Margem_Liquida=calcular_margem_liquida(lucro, receita))
     except Exception as e:
         print(f"Erro ao processar dados para {cnpj} no ano {year}: {str(e)}")
         return None
@@ -434,28 +439,28 @@ async def get_financials(cnpj: str):
         
         try:
             # Busca dinâmica dos arquivos CSV
-            dre_file, bpa_file = find_csv_files(TEMP_DIR, year)
+            dre_file, bpp_file = find_csv_files(TEMP_DIR, year)
             
-            if not dre_file or not bpa_file:
-                print(f"Arquivos DRE ou BPA não encontrados para o ano {year}")
+            if not dre_file or not bpp_file:
+                print(f"Arquivos DRE ou BPP não encontrados para o ano {year}")
                 continue
                 
             dre_df = pd.read_csv(dre_file, sep=';', encoding='latin1')
-            bpa_df = pd.read_csv(bpa_file, sep=';', encoding='latin1')
+            bpp_df = pd.read_csv(bpp_file, sep=';', encoding='latin1')
             print(f"Colunas DRE: {dre_df.columns.tolist()}")
-            print(f"Colunas BPA: {bpa_df.columns.tolist()}")
+            print(f"Colunas BPP: {bpp_df.columns.tolist()}")
             
             dre_df['CNPJ_CIA'] = dre_df['CNPJ_CIA'].apply(normalize_cnpj)
-            bpa_df['CNPJ_CIA'] = bpa_df['CNPJ_CIA'].apply(normalize_cnpj)
+            bpp_df['CNPJ_CIA'] = bpp_df['CNPJ_CIA'].apply(normalize_cnpj)
             
             # Use DT_FIM_EXERC para determinar o ano do exercício
-            if 'DT_FIM_EXERC' in dre_df.columns and 'DT_FIM_EXERC' in bpa_df.columns:
+            if 'DT_FIM_EXERC' in dre_df.columns and 'DT_FIM_EXERC' in bpp_df.columns:
                 dre_df['DT_FIM_EXERC'] = pd.to_datetime(dre_df['DT_FIM_EXERC'], errors='coerce')
-                bpa_df['DT_FIM_EXERC'] = pd.to_datetime(bpa_df['DT_FIM_EXERC'], errors='coerce')
+                bpp_df['DT_FIM_EXERC'] = pd.to_datetime(bpp_df['DT_FIM_EXERC'], errors='coerce')
                 
                 # Extrair o ano de DT_FIM_EXERC
                 dre_df['ANO_EXERC'] = dre_df['DT_FIM_EXERC'].dt.year
-                bpa_df['ANO_EXERC'] = bpa_df['DT_FIM_EXERC'].dt.year
+                bpp_df['ANO_EXERC'] = bpp_df['DT_FIM_EXERC'].dt.year
                 
                 # Processar cada ano encontrado nos dados
                 for year_exerc in dre_df['ANO_EXERC'].dropna().unique():
@@ -466,9 +471,9 @@ async def get_financials(cnpj: str):
                         continue
                     print(f"Processando ano de exercício: {year_exerc}")
                     dre_year_df = dre_df[dre_df['ANO_EXERC'] == year_exerc]
-                    bpa_year_df = bpa_df[bpa_df['ANO_EXERC'] == year_exerc]
+                    bpp_year_df = bpp_df[bpp_df['ANO_EXERC'] == year_exerc]
                     
-                    data = process_company_data(normalized_cnpj, year_exerc, dre_year_df, bpa_year_df)
+                    data = process_company_data(normalized_cnpj, year_exerc, dre_year_df, bpp_year_df)
                     if data:
                         # Verificar se já existe entrada para esse ano
                         if not any(f.Ano == str(year_exerc) for f in financials):
@@ -485,7 +490,7 @@ async def get_financials(cnpj: str):
                     print(f"Ignorando ano 2020 (fallback) para CNPJ {normalized_cnpj}")
                     continue
                 print(f"DT_FIM_EXERC não disponível, usando ano da URL: {year}")
-                data = process_company_data(normalized_cnpj, year_int, dre_df, bpa_df)
+                data = process_company_data(normalized_cnpj, year_int, dre_df, bpp_df)
                 if data and not any(f.Ano == str(year_int) for f in financials):
                     financials.append(data)
                 else:

@@ -17,9 +17,20 @@ Front-end/   painel em React 19, TypeScript, Vite e Tailwind
 |---|---|---|
 | GET | `/health` | Estado da API e quantos tickers estão mapeados |
 | GET | `/ticker/{ticker}/cnpj` | CNPJ da companhia, a partir do ticker |
-| GET | `/financials/{cnpj}` | Demonstrativos por ano, lidos dos arquivos DFP da CVM |
+| GET | `/financials/{cnpj}` | Receita, lucro líquido, ROE e margem líquida por ano, lidos dos arquivos DFP da CVM |
 
 Com a API no ar, a documentação interativa fica em `/docs`.
+
+## Como os indicadores são calculados
+
+| Indicador | Conta | De onde vem |
+|---|---|---|
+| ROE | lucro líquido ÷ patrimônio líquido | DRE e balanço passivo (BPP), consolidados |
+| Margem líquida | lucro líquido ÷ receita | DRE consolidada |
+
+O patrimônio é o do fim do exercício. Quando ele é zero ou negativo, o ROE não é calculado.
+
+As contas ficam em [`indicadores.py`](Back-end/services/indicadores.py), com [testes](Back-end/tests/test_indicadores.py) sobre os números publicados por Petrobras, Vale, Itaú, WEG e BB Seguridade em 2023.
 
 ## Fontes de dados
 
@@ -35,6 +46,13 @@ cd Back-end
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn services.xml_scraper:app --reload
+```
+
+Testes da API:
+
+```bash
+pip install -r requirements-dev.txt
+pytest
 ```
 
 Painel:
