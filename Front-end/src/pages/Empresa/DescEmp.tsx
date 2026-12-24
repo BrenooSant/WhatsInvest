@@ -34,7 +34,8 @@ interface FinancialData {
   Ano: string;
   Receita_Liquida: string;
   Lucro_Liquido: string;
-  ROE: number;
+  ROE: number | null;
+  Margem_Liquida: number | null;
 }
 
 interface Indicador {
@@ -453,7 +454,7 @@ const EmpresaDetalhesPage: React.FC = () => {
                       <td className={`p-4 border ${
                         isDarkMode ? "border-[#525252] text-[#fff]" : "border-gray-300 text-black"
                       } text-sm`}>
-                        {(data.ROE).toFixed(2)}%
+                        {data.Margem_Liquida === null ? "N/D" : `${data.Margem_Liquida.toFixed(2)}%`}
                       </td>
                     </tr>
                   ))}

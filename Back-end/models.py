@@ -21,7 +21,8 @@ class FinancialData(BaseModel):
     Ano: str
     Receita_Liquida: str
     Lucro_Liquido: str
-    ROE: float
+    ROE: Optional[float]
+    Margem_Liquida: Optional[float]
     Ativos_Totais: str
     NOPAT: str
     ROA: float

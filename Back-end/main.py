@@ -56,15 +56,17 @@ async def get_financials(cnpj: str):
 
     financials = []
     for _, year in CVM_URLS:
-        dre_file, bpa_file, _, _ = find_parquet_files(str(year))
-        if not dre_file or not bpa_file:
+        dre_file, bpa_file, _, bpp_file = find_parquet_files(str(year))
+        if not dre_file or not bpa_file or not bpp_file:
             continue
 
         dre_df = pd.read_parquet(dre_file)
         bpa_df = pd.read_parquet(bpa_file)
+        bpp_df = pd.read_parquet(bpp_file)
 
         dre_df['ANO_EXERC'] = pd.to_datetime(dre_df['DT_FIM_EXERC'], errors='coerce').dt.year
         bpa_df['ANO_EXERC'] = pd.to_datetime(bpa_df['DT_FIM_EXERC'], errors='coerce').dt.year
+        bpp_df['ANO_EXERC'] = pd.to_datetime(bpp_df['DT_FIM_EXERC'], errors='coerce').dt.year
 
         for year_exerc in dre_df['ANO_EXERC'].dropna().unique():
             year_exerc = int(year_exerc)
@@ -72,7 +74,8 @@ async def get_financials(cnpj: str):
                 continue
             dre_year_df = dre_df[(dre_df['ANO_EXERC'] == year_exerc) & (dre_df['CNPJ_CIA'] == normalized_cnpj)]
             bpa_year_df = bpa_df[(bpa_df['ANO_EXERC'] == year_exerc) & (bpa_df['CNPJ_CIA'] == normalized_cnpj)]
-            data = process_company_data(normalized_cnpj, year_exerc, dre_year_df, bpa_year_df)
+            bpp_year_df = bpp_df[(bpp_df['ANO_EXERC'] == year_exerc) & (bpp_df['CNPJ_CIA'] == normalized_cnpj)]
+            data = process_company_data(normalized_cnpj, year_exerc, dre_year_df, bpa_year_df, bpp_year_df)
             if data and not any(f.Ano == str(year_exerc) for f in financials):
                 financials.append(data)
 
@@ -316,19 +319,22 @@ async def get_company_metrics(ticker: str, n_acoes: int = None):
                 logger.warning(f"Ano inválido encontrado: {year}")
                 continue
             logger.debug(f"Processando ano: {year}")
-            dre_file, bpa_file, _, _ = find_parquet_files(str(year))
-            if not dre_file or not bpa_file:
+            dre_file, bpa_file, _, bpp_file = find_parquet_files(str(year))
+            if not dre_file or not bpa_file or not bpp_file:
                 logger.warning(f"Arquivos Parquet não encontrados para o ano {year}")
                 continue
 
             dre_df = pd.read_parquet(dre_file)
             bpa_df = pd.read_parquet(bpa_file)
+            bpp_df = pd.read_parquet(bpp_file)
 
             dre_df['ANO_EXERC'] = pd.to_datetime(dre_df['DT_FIM_EXERC'], errors='coerce').dt.year
             bpa_df['ANO_EXERC'] = pd.to_datetime(bpa_df['DT_FIM_EXERC'], errors='coerce').dt.year
+            bpp_df['ANO_EXERC'] = pd.to_datetime(bpp_df['DT_FIM_EXERC'], errors='coerce').dt.year
 
             dre_year_df = dre_df[(dre_df['CNPJ_CIA'] == normalized_cnpj) & (dre_df['ANO_EXERC'] == year)]
             bpa_year_df = bpa_df[(bpa_df['CNPJ_CIA'] == normalized_cnpj) & (bpa_df['ANO_EXERC'] == year)]
+            bpp_year_df = bpp_df[(bpp_df['CNPJ_CIA'] == normalized_cnpj) & (bpp_df['ANO_EXERC'] == year)]
 
             logger.debug(f"DRE filtrado para CNPJ {normalized_cnpj} e ano {year}: {len(dre_year_df)} linhas")
             logger.debug(f"BPA filtrado para CNPJ {normalized_cnpj} e ano {year}: {len(bpa_year_df)} linhas")
@@ -337,7 +343,7 @@ async def get_company_metrics(ticker: str, n_acoes: int = None):
                 logger.warning(f"Dados financeiros não encontrados para CNPJ {normalized_cnpj} no ano {year}")
                 continue
 
-            dfs = process_company_data(normalized_cnpj, year, dre_year_df, bpa_year_df)
+            dfs = process_company_data(normalized_cnpj, year, dre_year_df, bpa_year_df, bpp_year_df)
             if dfs:
                 financials = dfs
                 break  # pega apenas o último ano disponível

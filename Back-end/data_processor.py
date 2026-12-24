@@ -6,6 +6,7 @@ import pandas as pd
 from typing import Dict, Optional, List, Union
 from models import FinancialData, DREDetalhado, CapitalStructureData, FluxoCaixaData, PassivoData
 from utils import buscar_valor, format_currency
+from indicadores import calcular_margem_liquida, calcular_roe, lucro_liquido, patrimonio_liquido
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -100,14 +101,13 @@ def calculate_all_metrics(dfs: Dict[str, pd.DataFrame], ticker: str) -> Dict[str
         ativos_pos = ativos if ativos and ativos > 0 else None
 
         pl_ativo_val = safe_div(pl, ativos)
-        roe_val = safe_div(lucro, pl)
         roa_val = safe_div(lucro, ativos)
         roic_val = safe_div(nopat, (pl or 0) + (divida_liquida or 0))
 
         return {
             "Preço": format_currency(preco),
             "PL/Ativos": f"{pl_ativo_val * 100:.2f}%" if pl_ativo_val is not None else "N/D",
-            "ROE": f"{roe_val * 100:.2f}%" if roe_val is not None else "N/D",
+            "ROE": f"{dfs.ROE:.2f}%" if dfs.ROE is not None else "N/D",
             "ROA": f"{roa_val * 100:.2f}%" if roa_val is not None else "N/D",
             "ROIC": f"{roic_val * 100:.2f}%" if roic_val is not None else "N/D",
         }
@@ -117,8 +117,11 @@ def calculate_all_metrics(dfs: Dict[str, pd.DataFrame], ticker: str) -> Dict[str
         logger.error(f"Erro em calculate_all_metrics: {e}")
         raise HTTPException(status_code=500, detail="Erro ao calcular métricas")
 
-def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame) -> Optional[FinancialData]:
+def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.DataFrame, bpp_df: pd.DataFrame) -> Optional[FinancialData]:
     try:
+        bpp_company = bpp_df[bpp_df['CNPJ_CIA'] == cnpj]
+        if 'ORDEM_EXERC' in bpp_company.columns:
+            bpp_company = bpp_company[bpp_company['ORDEM_EXERC'] == 'ÚLTIMO']
         dre_company = dre_df[dre_df['CNPJ_CIA'] == cnpj]
         bpa_company = bpa_df[bpa_df['CNPJ_CIA'] == cnpj]
         logger.debug(f"CNPJ buscado: {cnpj}")
@@ -142,16 +145,7 @@ def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.
             return None
 
         receita_row = dre_company[dre_company['DS_CONTA'].str.contains(
-            "receita líquida|receita de vendas|receita operacional|receita bruta",
-            case=False, na=False
-        )]
-        lucro_row = dre_company[dre_company['DS_CONTA'].str.contains(
-            "lucro líquido|lucro consolidado|lucro do exercício",
-            case=False, na=False
-        )]
-        pl_row = bpa_company[bpa_company['DS_CONTA'].str.contains(
-            "patrimônio líquido|patrimonio liquido|patrimônio líquido consolidado",
-            case=False, na=False
+            "receita", case=False, na=False
         )]
         ativos_row = bpa_company[bpa_company['DS_CONTA'].str.contains(
             "ativo total|ativos totais",
@@ -162,11 +156,13 @@ def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.
             case=False, na=False
         )]
 
-        logger.debug(f"Receita rows: {len(receita_row)}, Lucro rows: {len(lucro_row)}, PL rows: {len(pl_row)}, Ativos rows: {len(ativos_row)}, Operacional rows: {len(operacional_row)}")
+        logger.debug(f"Receita rows: {len(receita_row)}, Ativos rows: {len(ativos_row)}, Operacional rows: {len(operacional_row)}")
 
         receita = receita_row['VL_CONTA'].iloc[0] if not receita_row.empty else 0
-        lucro = lucro_row['VL_CONTA'].iloc[0] if not lucro_row.empty else 0
-        pl = pl_row['VL_CONTA'].iloc[0] if not pl_row.empty else 1
+        lucro = lucro_liquido(dre_company)
+        if lucro is None:
+            logger.warning(f"Lucro líquido não encontrado para CNPJ {cnpj} no ano {year}")
+            return None
         ativos = ativos_row['VL_CONTA'].iloc[0] if not ativos_row.empty else 1
         operacional = operacional_row['VL_CONTA'].iloc[0] if not operacional_row.empty else 0
 
@@ -177,15 +173,16 @@ def process_company_data(cnpj: str, year: int, dre_df: pd.DataFrame, bpa_df: pd.
         ir_csll = ir_csll_row['VL_CONTA'].iloc[0] if not ir_csll_row.empty else 0
         nopat = operacional - ir_csll if operacional != 0 else 0
 
-        roe = (lucro / pl) * 100 if pl != 0 else 0
+        roe = calcular_roe(lucro, patrimonio_liquido(bpp_company))
         roa = (lucro / ativos) * 100 if ativos != 0 else 0
-        roic = (nopat / (pl + ativos - pl)) * 100 if (pl + ativos - pl) != 0 else 0
+        roic = (nopat / ativos) * 100 if ativos != 0 else 0
 
         return FinancialData(
             Ano=str(year),
             Receita_Liquida=format_currency(receita),
             Lucro_Liquido=format_currency(lucro),
-            ROE=round(roe, 2),
+            ROE=roe,
+            Margem_Liquida=calcular_margem_liquida(lucro, receita),
             Ativos_Totais=format_currency(ativos),
             NOPAT=format_currency(nopat),
             ROA=round(roa, 2),
@@ -219,7 +216,6 @@ def extrair_dre_detalhado(cnpj: str, year: int, dre_df: pd.DataFrame) -> Optiona
         "resultado_financeiro": ["resultado financeiro"],
         "ir_csll": ["imposto de renda", "contribuição social", "ir e csll"],
         "operacoes_descontinuadas": ["operações descontinuadas"],
-        "lucro_liquido": ["lucro"],
     }
 
     valores = {}
@@ -237,11 +233,11 @@ def extrair_dre_detalhado(cnpj: str, year: int, dre_df: pd.DataFrame) -> Optiona
     receita = valores.get("receita_liquida", 0)
     resultado_bruto = valores.get("resultado_bruto", 0)
     resultado_operacional = valores.get("resultado_operacional", 0)
-    lucro_liquido = valores.get("lucro_liquido", 0)
+    lucro = lucro_liquido(dre_df) or 0
 
     margem_bruta = "N/A" if receita == 0 else f"{(resultado_bruto / receita * 100):.2f}%"
     margem_operacional = "N/A" if receita == 0 or resultado_operacional == 0 else f"{(resultado_operacional / receita * 100):.2f}%"
-    margem_liquida = "N/A" if receita == 0 else f"{(lucro_liquido / receita * 100):.2f}%"
+    margem_liquida = "N/A" if receita == 0 else f"{(lucro / receita * 100):.2f}%"
 
     return DREDetalhado(
         ano=year,
@@ -255,7 +251,7 @@ def extrair_dre_detalhado(cnpj: str, year: int, dre_df: pd.DataFrame) -> Optiona
         resultado_financeiro=format_currency(valores.get("resultado_financeiro", 0)),
         ir_csll=format_currency(valores.get("ir_csll", 0)),
         operacoes_descontinuadas=format_currency(valores.get("operacoes_descontinuadas", 0)),
-        lucro_liquido=format_currency(lucro_liquido),
+        lucro_liquido=format_currency(lucro),
         margem_liquida=margem_liquida
     )
 
