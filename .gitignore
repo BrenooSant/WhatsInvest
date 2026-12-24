@@ -34,3 +34,6 @@ dist-ssr
 # Cache do Python
 __pycache__/
 *.pyc
+
+# Dependências na raiz
+/node_modules/
