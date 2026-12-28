@@ -5,6 +5,7 @@ import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { useTheme } from "../../ThemeContext";
 import Resumo_Exec from "./Res_Exec";
+import { supabase } from "../../supabaseClient";
 import Rentabilidade from "./Rentab";
 
 interface Dividend {
@@ -485,7 +486,7 @@ const EmpresaDetalhesPage: React.FC = () => {
           </p>
         </div>  
       )}
-      <Resumo_Exec />
+      {supabase && <Resumo_Exec />}
     </div>
   );
 };

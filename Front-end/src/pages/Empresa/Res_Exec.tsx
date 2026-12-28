@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "../../supabaseClient";
+import { supabase as supabaseClient } from "../../supabaseClient";
 import { Pencil, FloppyDisk } from "@phosphor-icons/react";
 import { useTheme } from "../../ThemeContext";
 import { useAdmin } from "./loggedIn";
@@ -8,6 +8,9 @@ import { clsx } from "clsx";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
+
+// Só é renderizado quando o Supabase está configurado (ver DescEmp.tsx).
+const supabase = supabaseClient!;
 
 type SectionKey =
   | "conclusao"
