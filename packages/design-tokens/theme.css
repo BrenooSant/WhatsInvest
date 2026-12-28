@@ -1,0 +1,85 @@
+/*
+ * @whatsinvest/design-tokens — fonte única de cores, raio e fonte.
+ * Importado uma vez pelo app: @import "@whatsinvest/design-tokens/theme.css".
+ * Precisa vir depois de @import "tailwindcss".
+ */
+
+/* Modo escuro pela classe .dark no <html> (o app troca a classe). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Tokens do tema. As classes do Tailwind (bg-surface, text-ink, border-line...)
+ * leem estas variáveis, então o modo escuro troca tudo de uma vez pela classe
+ * .dark no <html>, sem condicionais espalhadas pelos componentes.
+ */
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-up: var(--up);
+  --color-up-soft: var(--up-soft);
+  --color-down: var(--down);
+  --color-down-soft: var(--down-soft);
+  --color-warn: var(--warn);
+
+  /* Nomes usados pelo resumo executivo (componente antigo). */
+  --color-background: var(--canvas);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-primary: var(--brand);
+
+  --radius-card: 1rem;
+}
+
+:root {
+  --canvas: #f5f7f5;
+  --surface: #ffffff;
+  --surface-2: #f0f3f0;
+  --line: #e3e8e4;
+  --line-strong: #cbd3cd;
+  --ink: #0d1a14;
+  --ink-soft: #4b5a52;
+  --ink-faint: #7b8a82;
+  --brand: #15a34a;
+  --brand-strong: #0f7f39;
+  --brand-soft: #e3f6e9;
+  --on-brand: #ffffff;
+  --up: #0f8a3e;
+  --up-soft: #e2f5e8;
+  --down: #d23a3a;
+  --down-soft: #fbe7e7;
+  --warn: #b7791f;
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #07110d;
+  --surface: #0e1a15;
+  --surface-2: #14241d;
+  --line: #1f332a;
+  --line-strong: #2d4a3d;
+  --ink: #ecf5ef;
+  --ink-soft: #a6b9ae;
+  --ink-faint: #6f8579;
+  --brand: #34d16b;
+  --brand-strong: #5ee38a;
+  --brand-soft: #123222;
+  --on-brand: #04140b;
+  --up: #3ddc77;
+  --up-soft: #0f2d1d;
+  --down: #ff6b6b;
+  --down-soft: #3a1616;
+  --warn: #f0b350;
+  color-scheme: dark;
+}

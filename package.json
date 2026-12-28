@@ -1,0 +1,17 @@
+{
+  "name": "whatsinvest",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "dev:web": "pnpm --filter @whatsinvest/web dev",
+    "dev:api": "cd backend && .venv/bin/uvicorn app.main:app --reload",
+    "test:api": "cd backend && .venv/bin/python -m pytest"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0"
+  }
+}

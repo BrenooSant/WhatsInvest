@@ -2,71 +2,48 @@
 
 Consulta de empresas listadas na bolsa brasileira, com os demonstrativos financeiros que a CVM publica.
 
-O usuário busca pelo ticker. A API descobre o CNPJ da companhia, baixa os arquivos oficiais da CVM, processa com pandas e devolve os números por ano. O painel junta isso com a cotação e o histórico de dividendos.
+O usuário busca pelo nome ou ticker. A API junta a cotação e os indicadores de mercado (brapi) com os demonstrativos anuais oficiais da CVM e devolve cada tela pronta: filtrada, ordenada, paginada e com os textos já formatados. O front só exibe.
 
 ## Estrutura
 
 ```
-Back-end/    API em Python: FastAPI, Pydantic e pandas
-Front-end/   painel em React 19, TypeScript, Vite e Tailwind
+apps/web/                  painel em React 19, Vite e Tailwind v4
+packages/core/             tipos do que as telas exibem e o hook useRecurso
+packages/design-tokens/    cores, raio e fonte (theme.css)
+packages/ui-web/           componentes visuais compartilhados
+backend/                   API em Python: FastAPI e pandas (fora do workspace do pnpm)
 ```
 
-## API
+As regras de trabalho no repositório estão em [`CLAUDE.md`](CLAUDE.md), e o que ainda falta em [`PENDENCIAS.md`](PENDENCIAS.md). Cada pasta tem o seu README.
 
-| Método | Rota | O que devolve |
-|---|---|---|
-| GET | `/health` | Estado da API e quantos tickers estão mapeados |
-| GET | `/ticker/{ticker}/cnpj` | CNPJ da companhia, a partir do ticker |
-| GET | `/financials/{cnpj}` | Receita, lucro líquido, ROE e margem líquida por ano, lidos dos arquivos DFP da CVM |
+## Rodar localmente
 
-Com a API no ar, a documentação interativa fica em `/docs`.
+Requisitos: Node 20+, pnpm 9 e Python 3.11+.
 
-## Como os indicadores são calculados
+```bash
+# uma vez
+pnpm install
+python3 -m venv backend/.venv
+backend/.venv/bin/pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+cp backend/.env.example backend/.env      # e coloque o BRAPI_TOKEN
 
-| Indicador | Conta | De onde vem |
-|---|---|---|
-| ROE | lucro líquido ÷ patrimônio líquido | DRE e balanço passivo (BPP), consolidados |
-| Margem líquida | lucro líquido ÷ receita | DRE consolidada |
+# cada vez, em dois terminais
+pnpm dev:api      # http://localhost:8000 (documentação em /docs)
+pnpm dev:web      # http://localhost:5173
+```
 
-O patrimônio é o do fim do exercício. Quando ele é zero ou negativo, o ROE não é calculado.
+Verificações:
 
-As contas ficam em [`indicadores.py`](Back-end/services/indicadores.py), com [testes](Back-end/tests/test_indicadores.py) sobre os números publicados por Petrobras, Vale, Itaú, WEG e BB Seguridade em 2023.
+```bash
+pnpm typecheck && pnpm lint && pnpm build
+pnpm test:api
+```
 
 ## Fontes de dados
 
 - [Dados abertos da CVM](https://dados.cvm.gov.br): demonstrações financeiras padronizadas (DFP)
-- [brapi](https://brapi.dev): cotações e dividendos
+- [brapi](https://brapi.dev): cotações, indicadores de mercado e proventos
 
-## Rodar localmente
+## Deploy
 
-API:
-
-```bash
-cd Back-end
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn services.xml_scraper:app --reload
-```
-
-Testes da API:
-
-```bash
-pip install -r requirements-dev.txt
-pytest
-```
-
-Painel:
-
-```bash
-cd Front-end
-npm install
-npm run dev
-```
-
-O painel lê estas variáveis de `Front-end/.env`:
-
-| Variável | Para quê |
-|---|---|
-| `VITE_BACKEND_URL` | Endereço da API |
-| `VITE_BRAPI_TOKEN` | Token da brapi |
-| `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` | Projeto do Supabase com os resumos das empresas |
+A API roda a partir de `backend/` com o `Procfile` (`uvicorn app.main:app`). O painel é o `apps/web/dist` gerado por `pnpm build`, com `VITE_BACKEND_URL` apontando para a API.

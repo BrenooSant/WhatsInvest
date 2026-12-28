@@ -37,3 +37,11 @@ __pycache__/
 
 # Dependências na raiz
 /node_modules/
+
+# Cache de dados da API (CVM e brapi)
+backend/.cache/
+
+# Saída de build incremental do TypeScript
+*.tsbuildinfo
+.turbo/
+backend/.venv/
